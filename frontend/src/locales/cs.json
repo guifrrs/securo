@@ -1766,7 +1766,12 @@
     "trackingWallet": "Peněženka",
     "wallet": "Peněženka",
     "selectWallet": "Vybrat peněženku",
-    "walletHint": "Sledujte tento cíl podle celkové hodnoty všech aktiv ve vybrané peněžence."
+    "walletHint": "Sledujte tento cíl podle celkové hodnoty všech aktiv ve vybrané peněžence.",
+    "saveFailed": "Cíl se nepodařilo uložit. Zkuste to znovu.",
+    "notFound": "Tento cíl už neexistuje.",
+    "linkedAccountNotFound": "Propojený účet nebyl nalezen.",
+    "linkedAssetNotFound": "Propojené aktivum nebylo nalezeno.",
+    "linkedWalletNotFound": "Propojená peněženka nebyla nalezena."
   },
   "recurring": {
     "makeFromTransaction": "Nová opakovaná transakce z této transakce",
@@ -2003,7 +2008,9 @@
       "rules": "Pravidla",
       "queue": "Čeká na vás",
       "history": "Historie"
-    }
+    },
+    "activeHint": "Pravidlo je aktivní. Kliknutím ho vypnete",
+    "inactiveHint": "Pravidlo je neaktivní. Kliknutím ho zapnete"
   },
   "categories": {
     "title": "Kategorie",
@@ -2686,7 +2693,20 @@
       "page": "Strana {{page}} z {{pages}}",
       "previousPage": "Předchozí strana",
       "nextPage": "Další strana"
-    }
+    },
+    "rangeHint30d": "Posledních 30 dní",
+    "rangeHintLast3m": "Poslední 3 měsíce",
+    "rangeHintLast6m": "Posledních 6 měsíců",
+    "rangeHintLast12m": "Posledních 12 měsíců",
+    "rangeHintLast24m": "Posledních 24 měsíců",
+    "rangeHintYtd": "Od začátku roku",
+    "rangeHintNext3m": "Příští 3 měsíce",
+    "rangeHintNext6m": "Příštích 6 měsíců",
+    "rangeHintNext12m": "Příštích 12 měsíců",
+    "intervalHintDaily": "Denně",
+    "intervalHintWeekly": "Týdně",
+    "intervalHintMonthly": "Měsíčně",
+    "intervalHintYearly": "Ročně"
   },
   "payees": {
     "noPayeeFound": "Příjemce nebyl nalezen.",

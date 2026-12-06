@@ -95,6 +95,27 @@ describe('localized API errors', () => {
     expect(extractApiError(apiError('Enter a valid http or https endpoint URL'))).toBe(expected)
   })
 
+  // The fixed answer that replaced an unexpected error's own text (task 645).
+  it('shows the fixed goal save error in pt-BR', async () => {
+    await i18n.changeLanguage('pt-BR')
+
+    expect(extractApiError(apiError('The goal could not be saved. Try again.'))).toBe(
+      'Não foi possível salvar a meta. Tente de novo.',
+    )
+  })
+
+  // The goal routes' own refusals (#763).
+  it.each([
+    ['Goal not found', 'Esta meta não existe mais.'],
+    ['Linked account not found', 'A conta vinculada não foi encontrada.'],
+    ['Linked asset not found', 'O ativo vinculado não foi encontrado.'],
+    ['Linked wallet not found', 'A carteira vinculada não foi encontrada.'],
+  ])('shows the goal refusal "%s" in pt-BR', async (message, expected) => {
+    await i18n.changeLanguage('pt-BR')
+
+    expect(extractApiError(apiError(message))).toBe(expected)
+  })
+
   // A refused undo carries the numbers the user needs to act on, so the
   // sentence comes from the code and the values from the detail, never from
   // the English message the API spelled them into.

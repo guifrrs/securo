@@ -1672,7 +1672,12 @@
     "trackingWallet": "Wallet",
     "wallet": "Wallet",
     "selectWallet": "Select wallet",
-    "walletHint": "Track this goal with the combined value of all assets in the selected wallet."
+    "walletHint": "Track this goal with the combined value of all assets in the selected wallet.",
+    "saveFailed": "The goal could not be saved. Try again.",
+    "notFound": "This goal no longer exists.",
+    "linkedAccountNotFound": "The linked account was not found.",
+    "linkedAssetNotFound": "The linked asset was not found.",
+    "linkedWalletNotFound": "The linked wallet was not found."
   },
   "recurring": {
     "makeFromTransaction": "New recurring from this transaction",
@@ -1883,7 +1888,9 @@
       "rules": "Rules",
       "queue": "Waiting for you",
       "history": "History"
-    }
+    },
+    "activeHint": "Active rule. Click to turn it off",
+    "inactiveHint": "Inactive rule. Click to turn it on"
   },
   "categories": {
     "title": "Categories",
@@ -2536,7 +2543,20 @@
       "page": "Page {{page}} of {{pages}}",
       "previousPage": "Previous page",
       "nextPage": "Next page"
-    }
+    },
+    "rangeHint30d": "Last 30 days",
+    "rangeHintLast3m": "Last 3 months",
+    "rangeHintLast6m": "Last 6 months",
+    "rangeHintLast12m": "Last 12 months",
+    "rangeHintLast24m": "Last 24 months",
+    "rangeHintYtd": "Year to date",
+    "rangeHintNext3m": "Next 3 months",
+    "rangeHintNext6m": "Next 6 months",
+    "rangeHintNext12m": "Next 12 months",
+    "intervalHintDaily": "Daily",
+    "intervalHintWeekly": "Weekly",
+    "intervalHintMonthly": "Monthly",
+    "intervalHintYearly": "Yearly"
   },
   "payees": {
     "noPayeeFound": "No payee found.",

@@ -1695,7 +1695,12 @@
     "trackingWallet": "Кошелек",
     "wallet": "Кошелек",
     "selectWallet": "Выберите кошелек",
-    "walletHint": "Отслеживайте эту цель по суммарной стоимости всех активов в выбранном кошельке."
+    "walletHint": "Отслеживайте эту цель по суммарной стоимости всех активов в выбранном кошельке.",
+    "saveFailed": "Не удалось сохранить цель. Попробуйте ещё раз.",
+    "notFound": "Эта цель больше не существует.",
+    "linkedAccountNotFound": "Связанный счёт не найден.",
+    "linkedAssetNotFound": "Связанный актив не найден.",
+    "linkedWalletNotFound": "Связанный кошелек не найден."
   },
   "recurring": {
     "makeFromTransaction": "Новая регулярная операция из этой операции",
@@ -1916,7 +1921,9 @@
       "rules": "Правила",
       "queue": "Ждёт вас",
       "history": "История"
-    }
+    },
+    "activeHint": "Правило включено. Нажмите, чтобы выключить",
+    "inactiveHint": "Правило выключено. Нажмите, чтобы включить"
   },
   "categories": {
     "title": "Категории",
@@ -2575,7 +2582,20 @@
       "page": "Страница {{page}} из {{pages}}",
       "previousPage": "Предыдущая страница",
       "nextPage": "Следующая страница"
-    }
+    },
+    "rangeHint30d": "Последние 30 дней",
+    "rangeHintLast3m": "Последние 3 месяца",
+    "rangeHintLast6m": "Последние 6 месяцев",
+    "rangeHintLast12m": "Последние 12 месяцев",
+    "rangeHintLast24m": "Последние 24 месяца",
+    "rangeHintYtd": "С начала года",
+    "rangeHintNext3m": "Следующие 3 месяца",
+    "rangeHintNext6m": "Следующие 6 месяцев",
+    "rangeHintNext12m": "Следующие 12 месяцев",
+    "intervalHintDaily": "По дням",
+    "intervalHintWeekly": "По неделям",
+    "intervalHintMonthly": "По месяцам",
+    "intervalHintYearly": "По годам"
   },
   "payees": {
     "noPayeeFound": "Получатель не найден.",

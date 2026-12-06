@@ -1687,7 +1687,12 @@
     "trackingWallet": "ארנק",
     "wallet": "ארנק",
     "selectWallet": "בחירת ארנק",
-    "walletHint": "מעקב אחר היעד לפי השווי המשולב של כל הנכסים בארנק שנבחר."
+    "walletHint": "מעקב אחר היעד לפי השווי המשולב של כל הנכסים בארנק שנבחר.",
+    "saveFailed": "לא ניתן היה לשמור את היעד. נסו שוב.",
+    "notFound": "היעד הזה כבר לא קיים.",
+    "linkedAccountNotFound": "החשבון המקושר לא נמצא.",
+    "linkedAssetNotFound": "הנכס המקושר לא נמצא.",
+    "linkedWalletNotFound": "הארנק המקושר לא נמצא."
   },
   "recurring": {
     "makeFromTransaction": "תנועה קבועה חדשה מתנועה זו",
@@ -1903,7 +1908,9 @@
       "rules": "כללים",
       "queue": "ממתין לך",
       "history": "היסטוריה"
-    }
+    },
+    "activeHint": "הכלל פעיל. לחצו כדי לכבות",
+    "inactiveHint": "הכלל לא פעיל. לחצו כדי להפעיל"
   },
   "categories": {
     "title": "קטגוריות",
@@ -2559,7 +2566,20 @@
       "page": "עמוד {{page}} מתוך {{pages}}",
       "previousPage": "העמוד הקודם",
       "nextPage": "העמוד הבא"
-    }
+    },
+    "rangeHint30d": "30 הימים האחרונים",
+    "rangeHintLast3m": "3 החודשים האחרונים",
+    "rangeHintLast6m": "6 החודשים האחרונים",
+    "rangeHintLast12m": "12 החודשים האחרונים",
+    "rangeHintLast24m": "24 החודשים האחרונים",
+    "rangeHintYtd": "מתחילת השנה",
+    "rangeHintNext3m": "3 החודשים הבאים",
+    "rangeHintNext6m": "6 החודשים הבאים",
+    "rangeHintNext12m": "12 החודשים הבאים",
+    "intervalHintDaily": "יומי",
+    "intervalHintWeekly": "שבועי",
+    "intervalHintMonthly": "חודשי",
+    "intervalHintYearly": "שנתי"
   },
   "payees": {
     "noPayeeFound": "לא נמצא מוטב.",

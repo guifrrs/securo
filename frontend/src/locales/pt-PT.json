@@ -1677,7 +1677,12 @@
     "trackingWallet": "Carteira",
     "wallet": "Carteira",
     "selectWallet": "Selecionar carteira",
-    "walletHint": "Acompanha este objetivo pelo valor combinado de todos os ativos na carteira selecionada."
+    "walletHint": "Acompanha este objetivo pelo valor combinado de todos os ativos na carteira selecionada.",
+    "saveFailed": "Não foi possível guardar o objetivo. Tente novamente.",
+    "notFound": "Esta meta já não existe.",
+    "linkedAccountNotFound": "A conta associada não foi encontrada.",
+    "linkedAssetNotFound": "O ativo associado não foi encontrado.",
+    "linkedWalletNotFound": "A carteira associada não foi encontrada."
   },
   "recurring": {
     "makeFromTransaction": "Nova recorrente a partir desta transação",
@@ -1888,7 +1893,9 @@
       "rules": "Regras",
       "queue": "À sua espera",
       "history": "Histórico"
-    }
+    },
+    "activeHint": "Regra ativa. Clique para desativar",
+    "inactiveHint": "Regra desativada. Clique para ativar"
   },
   "categories": {
     "title": "Categorias",
@@ -2544,7 +2551,20 @@
       "page": "Página {{page}} de {{pages}}",
       "previousPage": "Página anterior",
       "nextPage": "Página seguinte"
-    }
+    },
+    "rangeHint30d": "Últimos 30 dias",
+    "rangeHintLast3m": "Últimos 3 meses",
+    "rangeHintLast6m": "Últimos 6 meses",
+    "rangeHintLast12m": "Últimos 12 meses",
+    "rangeHintLast24m": "Últimos 24 meses",
+    "rangeHintYtd": "Desde o início do ano",
+    "rangeHintNext3m": "Próximos 3 meses",
+    "rangeHintNext6m": "Próximos 6 meses",
+    "rangeHintNext12m": "Próximos 12 meses",
+    "intervalHintDaily": "Diário",
+    "intervalHintWeekly": "Semanal",
+    "intervalHintMonthly": "Mensal",
+    "intervalHintYearly": "Anual"
   },
   "payees": {
     "noPayeeFound": "Nenhuma entidade encontrada.",
