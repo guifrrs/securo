@@ -828,6 +828,7 @@
     "passkeyNeverUsed": "Nunca"
   },
   "dashboard": {
+    "uncategorized": "Sem categoria",
     "title": "Painel",
     "greetingMorning": "Bom dia",
     "greetingAfternoon": "Boa tarde",
@@ -2227,7 +2228,8 @@
       "split_in_future": "o desdobramento não pode ter data futura",
       "nothing_held_before_split": "nenhuma unidade na carteira antes do desdobramento",
       "too_large": "deixaria o ativo grande demais para guardar",
-      "holding_moved": "a posição foi renomeada ou mudou de carteira enquanto a importação corria"
+      "holding_moved": "a posição foi renomeada, mudou de carteira ou foi arquivada enquanto a importação corria",
+      "ambiguous_holding": "esta carteira tem mais de uma posição manual deste ativo; registre a ordem na posição certa"
     },
     "splitRatio": "{{old}} → {{new}}"
   },
@@ -2370,6 +2372,7 @@
     "sourcePurchase": "Compra",
     "valueAdded": "Valor adicionado",
     "valueDeleted": "Valor excluído",
+    "valueTooLarge": "{{field}} é grande demais. O máximo permitido é {{max}}.",
     "sold": "Vendido",
     "synced": "Sincronizado",
     "syncedFrom": "Sincronizado via {{source}}",
@@ -2949,6 +2952,7 @@
     "retentionCount": "Manter últimos",
     "nextRun": "Próxima execução",
     "secretNotice": "Backups excluem intencionalmente autenticação de usuários, passkeys, credenciais de provedores e tokens bancários.",
+    "readOnlyNotice": "Este workspace está somente leitura para você: dá para baixar backups, mas não criar, agendar nem restaurar.",
     "scheduleLabel": "Agenda",
     "restoreError": "Não foi possível restaurar o backup",
     "scheduleDescription": "A cada hora, os processos em segundo plano verificam os agendamentos habilitados. Sua implantação precisa habilitar o armazenamento persistente de backups para preservar os ZIPs agendados.",
@@ -3024,7 +3028,8 @@
       "updated": "Usuário atualizado",
       "deleted": "Usuário excluído",
       "confirmDeleteTitle": "Excluir usuário?",
-      "confirmDeleteDesc": "Isso excluirá permanentemente o usuário {{email}} e todos os seus dados. Esta ação não pode ser desfeita.",
+      "confirmDeleteDesc": "Isso excluirá permanentemente o usuário {{email}} e os workspaces aos quais só ele tem acesso. O que ele adicionou a workspaces de outras pessoas será mantido. Esta ação não pode ser desfeita.",
+      "soleOwner": "\"{{workspace}}\" tem outros membros e nenhum outro dono. Torne um deles dono, ou remova-os, antes de excluir este usuário.",
       "reason": "Motivo",
       "reasonPlaceholder": "Por que esta alteração está sendo feita?",
       "reasonHint": "Fica registrado no log de acesso e aparece para a conta afetada.",
@@ -3744,6 +3749,7 @@
     "planIntro": "Isto é o que muda neste workspace:",
     "planFailed": "Não foi possível carregar o que isso mudaria.",
     "planChanged": "Algo mudou desde esta prévia. Revise de novo.",
+    "runnerUnavailable": "Não foi possível alcançar o executor de plugins. Verifique se o serviço de plugins está em execução e tente novamente.",
     "privacy": "Este plugin só adiciona dados a este workspace. Nada é enviado para fora.",
     "history": "As transações mantêm as categorias que já têm.",
     "confirm": {

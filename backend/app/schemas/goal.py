@@ -3,7 +3,10 @@ from datetime import date as _Date, datetime
 from decimal import Decimal
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from app.core.currency import parse_supported_currency
+from app.schemas.category import ICON_MAX_LENGTH
 
 SalaryMonths = Literal[3, 6, 12]
 
@@ -13,22 +16,37 @@ def _check_salary_pair(recurring_id: Optional[uuid.UUID], months: Optional[int])
         raise ValueError("salary_recurring_id and salary_months must both be set or both be null")
 
 
+def _check_goal_currency(value: object) -> object:
+    # "XYZ" and "US1" used to be stored as typed and summed 1:1 into the
+    # primary currency; "brl" was stored lower-case and never matched BRL.
+    if value is None:
+        raise ValueError("currency cannot be null")
+    return parse_supported_currency(value) if isinstance(value, str) else value
+
+
 class GoalCreate(BaseModel):
     name: str
     # Ignored for salary goals: the service resolves it from the salary.
     target_amount: Optional[Decimal] = None
     current_amount: Decimal = Decimal("0")
-    currency: str = "USD"
+    # `validate_default` so an instance that does not offer USD refuses an
+    # omitted currency instead of storing USD.
+    currency: str = Field(default="USD", validate_default=True)
     target_date: Optional[_Date] = None
     tracking_type: str = "manual"
     account_id: Optional[uuid.UUID] = None
     asset_id: Optional[uuid.UUID] = None
     asset_group_id: Optional[uuid.UUID] = None
-    icon: Optional[str] = None
+    icon: Optional[str] = Field(None, max_length=ICON_MAX_LENGTH)
     color: Optional[str] = None
     metadata_json: Optional[Any] = None
     salary_recurring_id: Optional[uuid.UUID] = None
     salary_months: Optional[SalaryMonths] = None
+
+    @field_validator("currency", mode="before")
+    @classmethod
+    def check_currency(cls, value: object) -> object:
+        return _check_goal_currency(value)
 
     @field_validator("tracking_type")
     @classmethod
@@ -56,12 +74,19 @@ class GoalUpdate(BaseModel):
     asset_id: Optional[uuid.UUID] = None
     asset_group_id: Optional[uuid.UUID] = None
     status: Optional[str] = None
-    icon: Optional[str] = None
+    icon: Optional[str] = Field(None, max_length=ICON_MAX_LENGTH)
     color: Optional[str] = None
     position: Optional[int] = None
     metadata_json: Optional[Any] = None
     salary_recurring_id: Optional[uuid.UUID] = None
     salary_months: Optional[SalaryMonths] = None
+
+    # Leaving it out changes nothing; an explicit null is a 422, not a 500
+    # on the NOT NULL column.
+    @field_validator("currency", mode="before")
+    @classmethod
+    def check_currency(cls, value: object) -> object:
+        return _check_goal_currency(value)
 
     @field_validator("status")
     @classmethod

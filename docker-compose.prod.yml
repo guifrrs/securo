@@ -136,6 +136,9 @@ x-backend-env: &backend-env
 
 x-backend-base: &backend-base
   image: ghcr.io/securo-finance/securo-backend:latest
+  # Some podman-compose setups start containers in / instead of the image's
+  # WORKDIR, and migrate then can't find alembic.ini.
+  working_dir: /app
   environment: *backend-env
   # Lets a connection point at a model server running on the host (LM Studio,
   # Ollama, llama.cpp) as http://host.docker.internal:<port>. Docker Desktop
@@ -221,7 +224,9 @@ services:
       timeout: 6s
       start_period: 30s
       retries: 12
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    # One process by default. WEB_CONCURRENCY runs more, each with its own
+    # database pool (see .env.example).
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers ${WEB_CONCURRENCY:-1}
     # Loopback only by default: the frontend's nginx proxies /api over the
     # Compose network, so nothing outside the host needs this port. Set
     # BACKEND_BIND_ADDRESS=0.0.0.0 to reach it from other machines.
@@ -235,6 +240,7 @@ services:
     environment:
       BACKEND_URL: http://backend:8000
       FRONTEND_URL: http://localhost:3000
+      NGINX_CLIENT_MAX_BODY_SIZE: ${NGINX_CLIENT_MAX_BODY_SIZE:-30m}
     depends_on:
       backend: { condition: service_healthy }
     restart: unless-stopped
@@ -305,6 +311,7 @@ services:
   # goes out only through plugins-egress, to the hosts it declared.
   plugins-runner:
     image: ghcr.io/securo-finance/securo-backend:latest
+    working_dir: /app
     profiles: [plugins]
     command: uvicorn --factory plugin_runner.main:create_app --host 0.0.0.0 --port 8090
     environment:
@@ -333,6 +340,7 @@ services:
   # through untouched (client certificates keep working).
   plugins-egress:
     image: ghcr.io/securo-finance/securo-backend:latest
+    working_dir: /app
     profiles: [plugins]
     command: python -m plugin_runner.egress
     environment:

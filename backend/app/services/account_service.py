@@ -8,6 +8,7 @@ from sqlalchemy import (
     case,
     delete,
     func,
+    not_,
     or_,
     select,
     update,
@@ -34,6 +35,9 @@ from app.services._query_filters import (
     counts_as_pnl,
     counts_in_current_balance,
     counts_on_bill,
+    filed_on_a_bill,
+    in_bill_window,
+    is_card_repayment,
     is_confirmed,
     is_inside_provider_snapshot,
     is_not_future,
@@ -48,6 +52,7 @@ from app.services._query_filters import (
 from app.services import loan_schedule, mortgage_service
 from app.services.credit_card_service import (
     apply_effective_date,
+    bill_purchase_window,
     cc_cycle_bill_due_dates,
     compute_available_credit,
     get_cycle_dates,
@@ -897,7 +902,11 @@ async def _recompute_effective_dates(session: AsyncSession, account: Account) ->
     it: the sync only refiles a row when its `bill_id` changes, so dropping
     it here would leave the row on the cycle-math date for good. Only this
     account's bills count: a row moved here from another card keeps its old
-    `bill_id`, and that card's due date says nothing about this one."""
+    `bill_id`, and that card's due date says nothing about this one.
+
+    A synced row still on the legacy 1970 date is left alone: the sync
+    repairs its date and effective_date together only while both are still
+    on the sentinel (`connection_service._merge_sync_metadata`)."""
     result = await session.execute(
         select(Transaction).where(Transaction.account_id == account.id)
     )
@@ -913,6 +922,8 @@ async def _recompute_effective_dates(session: AsyncSession, account: Account) ->
         )
         due_dates = {bill_id: due_date for bill_id, due_date in rows.all()}
     for tx in transactions:
+        if tx.source == "sync" and tx.date.year <= 1970:
+            continue
         bill_due_date = due_dates.get(tx.bill_id) if tx.bill_id is not None else None
         apply_effective_date(tx, account, bill_due_date=bill_due_date)
 
@@ -1292,13 +1303,44 @@ async def get_account_summary(
             and_(override > cycle["prev"], override <= cycle["this"]),
         )
 
+    # A selected bill places the rows no bill is linked to by the cycle they
+    # were made in (see `in_bill_window`), not by purchase date up to the
+    # due date (internal QA task 801).
+    purchase_window = (
+        bill_purchase_window(date_from, date_to, account.statement_close_day)
+        if bill_id is not None and explicit_window and account.type == "credit_card"
+        else None
+    )
+
     def _before_window():
         """Rows that belong to an earlier cycle than this one, under the
         same rule as `_membership`: without a cycle, anything bucketed
         before the window; with one, rows without an override bucketed
         before the window plus overrides on or before the previous bill's
         due date. Keeps older debt and this cycle's rows disjoint, so a
-        charge moved onto the previous bill counts as older debt."""
+        charge moved onto the previous bill counts as older debt. With a
+        selected bill, an unlinked purchase without an override is older
+        debt when it is filed on an earlier bill (`filed_on_a_bill`, by its
+        effective date) or, when it is filed on none, when it was made
+        before this bill's cycle; payments into the card stay on the bill
+        window, as in `in_bill_window`."""
+        if purchase_window is not None:
+            by_bill_window = or_(
+                Transaction.bill_id.is_not(None),
+                Transaction.effective_bill_date.is_not(None),
+                is_card_repayment(),
+            )
+            filed = filed_on_a_bill()
+            return or_(
+                and_(by_bill_window, bucket_date < date_from),
+                and_(
+                    not_(by_bill_window),
+                    or_(
+                        and_(filed, Transaction.effective_date < date_from),
+                        and_(not_(filed), bucket_date < purchase_window[0]),
+                    ),
+                ),
+            )
         if cycle is None or cycle["degenerate"]:
             return bucket_date < date_from
         override = Transaction.effective_bill_date
@@ -1344,8 +1386,9 @@ async def get_account_summary(
                     Transaction.effective_bill_date.is_(None),
                     Transaction.effective_date != active_due_subq,
                 )),
-                bucket_date >= date_from,
-                bucket_date <= date_to,
+                in_bill_window(
+                    bucket_date, date_from, date_to, purchase_window, active_due_subq,
+                ),
             )
             return query.where(or_(Transaction.bill_id == bill_id, unlinked_in_window))
         # Cycle-math fallback. Opt-in `unbilled_only` excludes already-billed
@@ -1652,16 +1695,24 @@ async def get_period_opening_balance(
 async def _account_balance_at(
     session: AsyncSession, account_id: uuid.UUID, cutoff: _Date,
     account_currency: str = "",
+    *,
+    include_pending: bool = False,
 ) -> float:
     """Get balance for a single account at a specific date.
-    Excludes ignored transactions from the balance calculation."""
+    Excludes ignored transactions from the balance calculation.
+
+    ``include_pending`` keeps authorized rows in the sum. A credit card's
+    current balance counts them (``counts_in_current_balance``), so its
+    history must too, or its last point disagrees with the accounts list.
+    """
+    status_filter = [] if include_pending else [Transaction.status == "posted"]
     result = await session.execute(
         select(func.coalesce(func.sum(signed_amount_expr(account_currency)), 0))
         .outerjoin(Category, Transaction.category_id == Category.id)
         .where(
             Transaction.account_id == account_id,
             Transaction.date <= min(cutoff, app_today()),
-            Transaction.status == "posted",
+            *status_filter,
             Transaction.is_ignored == False,
             or_(
                 Transaction.category_id.is_(None),
@@ -1676,14 +1727,25 @@ async def _account_daily_balance_series(
     session: AsyncSession, account_id: uuid.UUID,
     date_from: _Date, date_to: _Date,
     account_currency: str = "",
+    *,
+    include_pending: bool = False,
 ) -> list[dict]:
     """Build daily balance series for [date_from, date_to] inclusive.
-    Excludes ignored transactions from balance calculations."""
+    Excludes ignored transactions from balance calculations.
+
+    ``include_pending`` is for credit cards, whose current balance keeps
+    authorized purchases: the series then ends on the same number the
+    accounts list reports.
+    """
     # Get balance at end of day before range start
-    start_balance = await _account_balance_at(session, account_id, date_from - timedelta(days=1), account_currency)
+    start_balance = await _account_balance_at(
+        session, account_id, date_from - timedelta(days=1), account_currency,
+        include_pending=include_pending,
+    )
 
     # Get daily deltas within range: group by actual date
     # Exclude ignored transactions from daily deltas
+    status_filter = [] if include_pending else [Transaction.status == "posted"]
     result = await session.execute(
         select(
             Transaction.date,
@@ -1695,7 +1757,7 @@ async def _account_daily_balance_series(
             Transaction.date >= date_from,
             Transaction.date <= date_to,
             Transaction.date <= app_today(),
-            Transaction.status == "posted",
+            *status_filter,
             Transaction.is_ignored == False,
             or_(
                 Transaction.category_id.is_(None),
@@ -1734,7 +1796,14 @@ async def get_account_balance_history(
 
     sign = -1.0 if (account.type in LIABILITY_ACCOUNT_TYPES and account.connection_id) else 1.0
 
-    series = await _account_daily_balance_series(session, account_id, date_from, date_to, account.currency)
+    series = await _account_daily_balance_series(
+        session, account_id, date_from, date_to, account.currency,
+        # A manual card's current balance counts authorized purchases, so the
+        # last point of its history has to match the accounts list. A
+        # connected card's list balance is the provider snapshot, which never
+        # saw our recurring placeholders, so its history stays posted-only.
+        include_pending=account.type == "credit_card" and not account.connection_id,
+    )
 
     if sign != 1.0:
         for point in series:

@@ -50,6 +50,8 @@ function SectionHeader({
   )
 }
 
+const DEFAULT_CATEGORY_COLOR = '#6366f1'
+
 export default function CategoriesPage() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -57,7 +59,10 @@ export default function CategoriesPage() {
   const [catDialogOpen, setCatDialogOpen] = useState(false)
   const [editingCat, setEditingCat] = useState<Category | null>(null)
   const [formIcon, setFormIcon] = useState('circle-help')
-  const [formColor, setFormColor] = useState('#6366f1')
+  const [formColor, setFormColor] = useState(DEFAULT_CATEGORY_COLOR)
+  // Set once the person picks a color by hand; until then a new category's
+  // color follows the group chosen for it.
+  const [formColorPicked, setFormColorPicked] = useState(false)
   const [formTreatAsTransfer, setFormTreatAsTransfer] = useState(false)
   const [formIgnoreTransfer, setFormIgnoreTransfer] = useState(false)
   const [groupDialogOpen, setGroupDialogOpen] = useState(false)
@@ -259,7 +264,8 @@ export default function CategoriesPage() {
   const openCatDialog = (cat: Category | null) => {
     setEditingCat(cat)
     setFormIcon(cat?.icon ?? 'circle-help')
-    setFormColor(cat?.color ?? '#6366f1')
+    setFormColor(cat?.color ?? DEFAULT_CATEGORY_COLOR)
+    setFormColorPicked(false)
     setFormTreatAsTransfer(cat?.treat_as_transfer ?? false)
     setFormIgnoreTransfer(cat?.is_ignored ?? false)
     setCatDialogOpen(true)
@@ -516,6 +522,13 @@ export default function CategoriesPage() {
                 <select
                   name="group_id"
                   defaultValue={editingCat?.group_id ?? ''}
+                  onChange={(e) => {
+                    // An existing category keeps its color; a new one takes
+                    // its group's color until a color is picked by hand.
+                    if (editingCat || formColorPicked) return
+                    const group = groups?.find((g) => g.id === e.target.value)
+                    setFormColor(group?.color ?? DEFAULT_CATEGORY_COLOR)
+                  }}
                   className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-card text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 >
                   <option value="">{t('categories.noGroup')}</option>
@@ -535,7 +548,10 @@ export default function CategoriesPage() {
                   name="color"
                   type="color"
                   value={formColor}
-                  onChange={(e) => setFormColor(e.target.value)}
+                  onChange={(e) => {
+                    setFormColor(e.target.value)
+                    setFormColorPicked(true)
+                  }}
                   required
                   className="h-9 px-2 py-1"
                 />

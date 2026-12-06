@@ -826,6 +826,7 @@
     "passkeyNeverUsed": "Nie"
   },
   "dashboard": {
+    "uncategorized": "Nicht kategorisiert",
     "title": "Dashboard",
     "greetingMorning": "Guten Morgen",
     "greetingAfternoon": "Guten Tag",
@@ -2222,7 +2223,8 @@
       "split_in_future": "ein Split kann nicht in der Zukunft liegen",
       "nothing_held_before_split": "vor dem Split werden keine Stücke gehalten",
       "too_large": "die Position würde zu groß zum Speichern",
-      "holding_moved": "die Position wurde während des Imports umbenannt oder in eine andere Wallet verschoben"
+      "holding_moved": "die Position wurde während des Imports umbenannt, in eine andere Wallet verschoben oder archiviert",
+      "ambiguous_holding": "diese Wallet hat mehr als eine manuell geführte Position dieses Tickers; erfasse die Order bei der richtigen"
     },
     "splitRatio": "{{old}} → {{new}}"
   },
@@ -2362,6 +2364,7 @@
     "sourcePurchase": "Kauf",
     "valueAdded": "Wert hinzugefügt",
     "valueDeleted": "Wert gelöscht",
+    "valueTooLarge": "{{field}} ist zu groß. Höchstens erlaubt ist {{max}}.",
     "sold": "Verkauft",
     "synced": "Synchronisiert",
     "syncedFrom": "Synchronisiert aus {{source}}",
@@ -2935,6 +2938,7 @@
     "retentionCount": "Keep latest",
     "nextRun": "Next run",
     "secretNotice": "Backups intentionally exclude user auth data, passkeys, provider credentials, and bank tokens.",
+    "readOnlyNotice": "Dieser Arbeitsbereich ist für dich schreibgeschützt: Du kannst Backups herunterladen, aber nicht erstellen, planen oder wiederherstellen.",
     "scheduleLabel": "Schedule",
     "restoreError": "Could not restore backup",
     "scheduleDescription": "Stündlich ausgeführte Worker prüfen aktivierte Zeitpläne. Für deine Bereitstellung muss persistenter Backup-Speicher aktiviert sein, damit geplante ZIP-Dateien dauerhaft erhalten bleiben.",
@@ -3010,7 +3014,8 @@
       "updated": "Benutzer aktualisiert",
       "deleted": "Benutzer gelöscht",
       "confirmDeleteTitle": "Benutzer löschen?",
-      "confirmDeleteDesc": "Dadurch wird der Benutzer {{email}} und all seine Daten dauerhaft gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.",
+      "confirmDeleteDesc": "Dadurch werden der Benutzer {{email}} und die Workspaces, auf die nur er Zugriff hat, dauerhaft gelöscht. Was er in Workspaces anderer Personen hinzugefügt hat, bleibt erhalten. Diese Aktion kann nicht rückgängig gemacht werden.",
+      "soleOwner": "„{{workspace}}“ hat weitere Mitglieder und keinen weiteren Besitzer. Mache eines davon zum Besitzer oder entferne sie, bevor du diesen Benutzer löschst.",
       "reason": "Grund",
       "reasonPlaceholder": "Warum wird diese Änderung vorgenommen?",
       "reasonHint": "Wird im Zugriffsprotokoll erfasst und dem betroffenen Konto angezeigt.",
@@ -3730,6 +3735,7 @@
     "planIntro": "Das ändert sich in diesem Workspace:",
     "planFailed": "Konnte nicht laden, was sich ändern würde.",
     "planChanged": "Seit dieser Vorschau hat sich etwas geändert. Prüfe sie erneut.",
+    "runnerUnavailable": "Der Plugin-Runner ist nicht erreichbar. Stelle sicher, dass der Plugins-Dienst läuft, und versuche es erneut.",
     "privacy": "Dieses Plugin fügt diesem Workspace nur Daten hinzu. Es wird nichts irgendwohin gesendet.",
     "history": "Transaktionen behalten ihre bisherigen Kategorien.",
     "confirm": {

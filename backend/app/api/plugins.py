@@ -68,7 +68,7 @@ def _catalog_read(item: service.CatalogItem) -> PluginCatalogRead:
         owner=entry.owner,
         icon_url=f"{_ICONS}{entry.icon_name}" if entry.icon_name else None,
         compatible=entry.compatible,
-        supported=entry.supported,
+        supported=item.supported,
         fits_workspace=item.fits_workspace,
         installed_version=item.installed.version if item.installed else None,
         update_available=item.update_available,
@@ -102,6 +102,8 @@ async def _guarded(call):
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only the workspace owner or a manager can add, update or remove a plugin with code",
         )
+    except service.PluginRunnerUnavailable as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=f"Plugin unavailable: {exc}")
     except service.PluginUnavailable as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"Plugin unavailable: {exc}")
     except (service.PluginChanged, SyncPlanChanged):
@@ -338,14 +340,16 @@ async def _start(session: AsyncSession, connection, *, new_values: bool = False)
     only runs routines has no sync to prove the new values, so it runs them all
     once, right away, instead of waiting for each routine's next window (up to
     a week). A connection that syncs is proved by that sync, and its routines
-    keep their own schedules.
+    keep their own schedules: they are not queued beside it, because a sync and
+    a routine share one lock and the one that lost it would do nothing. The
+    next beat tick runs the sync and then the routines that are due, in order.
     """
     integration = await connections.integration_of(session, connection)
     syncs = integration is None or integration.syncs
     if syncs:
         _queue_sync(connection.id)
-    if integration is not None and integration.routines:
-        _queue_routines(connection.id, force=new_values and not syncs)
+    elif integration is not None and integration.routines:
+        _queue_routines(connection.id, force=new_values)
 
 
 def _image(data: bytes, content_type: str) -> Response:

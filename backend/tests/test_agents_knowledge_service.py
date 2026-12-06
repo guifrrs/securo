@@ -68,18 +68,35 @@ async def test_upload_doc_sanitizes_disk_filename(session, test_agent, test_user
 
 
 @pytest.mark.asyncio
-async def test_get_doc_scopes_by_user(session, test_agent, test_user):
+async def test_get_doc_scopes_by_agent(session, test_agent, test_user):
     doc = await knowledge_service.upload_doc(
         session, agent_id=test_agent.id, user_id=test_user.id,
         filename="x.txt", mime="text/plain", payload=b"x",
     )
-    # Wrong user → None.
-    other = uuid.uuid4()
-    assert await knowledge_service.get_doc(session, doc.id, other) is None
-    # Right user → returns the row.
-    found = await knowledge_service.get_doc(session, doc.id, test_user.id)
+    # Wrong agent → None.
+    other_agent = uuid.uuid4()
+    assert await knowledge_service.get_doc(session, doc.id, other_agent) is None
+    # Right agent → returns the row.
+    found = await knowledge_service.get_doc(session, doc.id, test_agent.id)
     assert found is not None
     assert found.id == doc.id
+
+
+@pytest.mark.asyncio
+async def test_delete_doc_returns_false_when_missing(session, test_agent):
+    assert await knowledge_service.delete_doc(session, uuid.uuid4(), test_agent.id) is False
+
+
+@pytest.mark.asyncio
+async def test_delete_doc_scopes_by_agent(session, test_agent, test_user):
+    doc = await knowledge_service.upload_doc(
+        session, agent_id=test_agent.id, user_id=test_user.id,
+        filename="keep-me.txt", mime="text/plain", payload=b"keep",
+    )
+    assert doc.storage_path is not None
+    assert await knowledge_service.delete_doc(session, doc.id, uuid.uuid4()) is False
+    assert os.path.exists(doc.storage_path)
+    assert await knowledge_service.get_doc(session, doc.id, test_agent.id) is not None
 
 
 @pytest.mark.asyncio
@@ -92,10 +109,10 @@ async def test_delete_doc_removes_row_and_file(session, test_agent, test_user):
 
     assert path is not None
     assert os.path.exists(path)
-    ok = await knowledge_service.delete_doc(session, doc.id, test_user.id)
+    ok = await knowledge_service.delete_doc(session, doc.id, test_agent.id)
     assert ok is True
     assert not os.path.exists(path)
-    assert await knowledge_service.get_doc(session, doc.id, test_user.id) is None
+    assert await knowledge_service.get_doc(session, doc.id, test_agent.id) is None
 
 
 @pytest.mark.asyncio
@@ -109,7 +126,39 @@ async def test_delete_doc_swallows_missing_file_on_disk(session, test_agent, tes
 
     assert doc.storage_path is not None
     os.remove(doc.storage_path)
-    assert await knowledge_service.delete_doc(session, doc.id, test_user.id) is True
+    assert await knowledge_service.delete_doc(session, doc.id, test_agent.id) is True
+
+
+@pytest.mark.asyncio
+async def test_set_pinned_toggles_flag(session, test_agent, test_user):
+    doc = await knowledge_service.upload_doc(
+        session, agent_id=test_agent.id, user_id=test_user.id,
+        filename="pin.txt", mime="text/plain", payload=b"x",
+    )
+    pinned = await knowledge_service.set_pinned(session, doc.id, test_agent.id, True)
+    assert pinned is not None
+    assert pinned.pinned is True
+    unpinned = await knowledge_service.set_pinned(session, doc.id, test_agent.id, False)
+    assert unpinned is not None
+    assert unpinned.pinned is False
+
+
+@pytest.mark.asyncio
+async def test_set_pinned_scopes_by_agent(session, test_agent, test_user):
+    doc = await knowledge_service.upload_doc(
+        session, agent_id=test_agent.id, user_id=test_user.id,
+        filename="pin-scope.txt", mime="text/plain", payload=b"x",
+    )
+    assert await knowledge_service.set_pinned(session, doc.id, uuid.uuid4(), True) is None
+    refreshed = await knowledge_service.get_doc(session, doc.id, test_agent.id)
+    assert refreshed is not None
+    assert refreshed.pinned is False
+
+
+@pytest.mark.asyncio
+async def test_set_pinned_returns_none_when_missing(session, test_agent):
+    out = await knowledge_service.set_pinned(session, uuid.uuid4(), test_agent.id, True)
+    assert out is None
 
 
 @pytest.mark.asyncio
@@ -119,15 +168,24 @@ async def test_mark_status_ready_clears_prior_error(session, test_agent, test_us
         filename="s.txt", mime="text/plain", payload=b"x",
     )
     # Initial failure → error message stored.
-    await knowledge_service.mark_status(session, doc.id, status="failed", error="embed failed: 500")
-    refreshed = await knowledge_service.get_doc(session, doc.id, test_user.id)
+    failed = await knowledge_service.mark_status(
+        session, doc.id, status="failed", error="embed failed: 500"
+    )
+    assert failed is not None
+    assert failed.status == "failed"
+    assert failed.updated_at is not None
+    refreshed = await knowledge_service.get_doc(session, doc.id, test_agent.id)
 
     assert refreshed is not None
     assert refreshed.status == "failed"
     assert "embed failed" in (refreshed.error or "")
     # Subsequent success → status flips AND prior error cleared.
-    await knowledge_service.mark_status(session, doc.id, status="ready", chunk_count=4)
-    refreshed = await knowledge_service.get_doc(session, doc.id, test_user.id)
+    ready = await knowledge_service.mark_status(session, doc.id, status="ready", chunk_count=4)
+    assert ready is not None
+    assert ready.status == "ready"
+    assert ready.error is None
+    assert ready.chunk_count == 4
+    refreshed = await knowledge_service.get_doc(session, doc.id, test_agent.id)
 
     assert refreshed is not None
     assert refreshed.status == "ready"
@@ -139,4 +197,6 @@ async def test_mark_status_ready_clears_prior_error(session, test_agent, test_us
 async def test_mark_status_unknown_doc_is_silent_noop(session):
     # No exception even when the doc doesn't exist — used by the
     # Celery task to avoid crashing on a missing row.
-    await knowledge_service.mark_status(session, uuid.uuid4(), status="failed", error="x")
+    res = await knowledge_service.mark_status(session, uuid.uuid4(), status="failed", error="x")
+    assert res is None
+

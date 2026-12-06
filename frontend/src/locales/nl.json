@@ -826,6 +826,7 @@
     "noAuthMethodConfigured": "Er is geen authenticatiemethode geconfigureerd. Neem contact op met de beheerder en controleer de OIDC-instellingen."
   },
   "dashboard": {
+    "uncategorized": "Niet gecategoriseerd",
     "title": "Dashboard",
     "greetingMorning": "Goedemorgen",
     "greetingAfternoon": "Goedemiddag",
@@ -2223,7 +2224,8 @@
       "split_in_future": "een split kan niet in de toekomst liggen",
       "nothing_held_before_split": "geen eenheden in bezit vóór de split",
       "too_large": "zou de positie te groot maken om op te slaan",
-      "holding_moved": "de positie is tijdens de import hernoemd of naar een andere portefeuille verplaatst"
+      "holding_moved": "de positie is tijdens de import hernoemd, naar een andere portefeuille verplaatst of gearchiveerd",
+      "ambiguous_holding": "deze portefeuille heeft meer dan één handmatige positie van deze ticker; boek de order op de juiste"
     },
     "splitRatio": "{{old}} → {{new}}"
   },
@@ -2363,6 +2365,7 @@
     "sourcePurchase": "Aankoop",
     "valueAdded": "Toegevoegde waarde",
     "valueDeleted": "Waarde verwijderd",
+    "valueTooLarge": "{{field}} is te groot. Het maximum is {{max}}.",
     "sold": "Verkocht",
     "synced": "Gesynchroniseerd",
     "syncedFrom": "Gesynchroniseerd vanaf {{source}}",
@@ -2936,6 +2939,7 @@
     "retentionCount": "Nieuwste bewaren",
     "nextRun": "Volgende uitvoering",
     "secretNotice": "In back-ups worden bewust geen inloggegevens van gebruikers, passkeys, toegangsgegevens van providers of banktokens opgenomen.",
+    "readOnlyNotice": "Deze werkruimte is voor jou alleen-lezen: je kunt back-ups downloaden, maar niet maken, plannen of terugzetten.",
     "scheduleLabel": "Schema",
     "restoreError": "Kan back-up niet herstellen",
     "scheduleDescription": "Achtergrondprocessen controleren elk uur de ingeschakelde schema's. In je installatie moet permanente opslag van back-ups zijn ingeschakeld om geplande ZIP-bestanden blijvend te bewaren.",
@@ -3011,7 +3015,8 @@
       "updated": "Gebruiker bijgewerkt",
       "deleted": "Gebruiker verwijderd",
       "confirmDeleteTitle": "Gebruiker verwijderen?",
-      "confirmDeleteDesc": "Hierdoor wordt de gebruiker {{email}} en al zijn gegevens permanent verwijderd. Deze actie kan niet ongedaan worden gemaakt.",
+      "confirmDeleteDesc": "Hierdoor worden de gebruiker {{email}} en de workspaces waartoe alleen die gebruiker toegang heeft permanent verwijderd. Wat de gebruiker aan workspaces van anderen heeft toegevoegd, blijft behouden. Deze actie kan niet ongedaan worden gemaakt.",
+      "soleOwner": "\"{{workspace}}\" heeft andere leden en geen andere eigenaar. Maak een van hen eigenaar, of verwijder hen, voordat je deze gebruiker verwijdert.",
       "reason": "Reden",
       "reasonPlaceholder": "Waarom wordt deze wijziging gedaan?",
       "reasonHint": "Wordt vastgelegd in het toegangslogboek en getoond aan het betrokken account.",
@@ -3731,6 +3736,7 @@
     "planIntro": "Dit verandert er in deze workspace:",
     "planFailed": "Kon niet laden wat dit zou veranderen.",
     "planChanged": "Er is iets veranderd sinds dit voorbeeld. Bekijk het opnieuw.",
+    "runnerUnavailable": "De plugin-runner is niet bereikbaar. Controleer of de plugins-service actief is en probeer het opnieuw.",
     "privacy": "Deze plugin voegt alleen gegevens toe aan deze workspace. Er wordt niets verstuurd.",
     "history": "Transacties houden de categorieën die ze al hebben.",
     "confirm": {
