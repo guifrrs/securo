@@ -60,6 +60,7 @@ function asset(overrides: Partial<Asset> = {}): Asset {
     purchase_price: null,
     sell_date: null,
     sell_price: null,
+    is_sold: false,
     growth_type: null,
     growth_rate: null,
     growth_frequency: null,
@@ -196,7 +197,7 @@ describe('Holding row actions menu', () => {
   })
 
   it('offers no price refresh for a sold holding', async () => {
-    api.assets.list.mockResolvedValue([asset({ sell_date: '2026-01-10', sell_price: 210 })])
+    api.assets.list.mockResolvedValue([asset({ sell_date: '2026-01-10', sell_price: 210, is_sold: true })])
     // Sold holdings sit in a collapsed section until it is opened.
     localStorage.setItem('securo:assets:showSold', '1')
     renderWithProviders(<AssetsPage />)

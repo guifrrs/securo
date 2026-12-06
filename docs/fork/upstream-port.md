@@ -24,6 +24,7 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 - **Lote 1** (2026-12-06): fixes e perfs 🟢 e 🟡, por cherry-pick em ordem cronológica. 79 entraram. 23 ficaram ⏭️ porque dependem de features ainda não portadas; voltam quando a feature entrar. Os testes do upstream que dependem dessas features (suspensão, RLS, half-up do #1995) foram tirados dos arquivos portados.
 - **Lote 2** (2026-12-06): câmbio e Pluggy. Entraram o #1995 (conversões arredondadas half-up e com limite), o #2159 que dependia dele, o #2123 (payees de transferência Pluggy por CPF/CNPJ), o #2236 que dependia dele e o #2267 (cobranças do cartão Nubank casadas com o Open Finance). O teste half-up de recorrentes tirado no lote 1 voltou. #1952 e #1989 (valores de ativo acima de 1 bilhão) ficaram ⏭️.
 - **Lote 3** (2026-12-06): transações, metas, categorias e regras. Entraram os drill-downs do dashboard que somam igual ao card (#2128), o escopo ao apagar parcelas sincronizadas (#2059), as recusas de metas traduzidas (#2223, com o tratamento de erro do `create_goal` vindo do #2182), só debit/credit como tipo de transação (#2238, sem a parte de reembolsos), a validação de cor de categoria (#2284, só o backend; o campo da tela vem com a feature #2274), as dicas estilizadas (#2285, que o switch usa) e o switch das regras (#2288). Os dois fixes de gráfico de metas ficaram ⏭️ esperando a feature #1842.
+- **Lote 4** (2026-12-06): ativos. Entraram o fechamento de preço compartilhado entre workspaces no refresh agendado (#1939, sem o laço por workspace do RLS), a venda com data futura que mantém o ativo até o dia (#2181, aplicado no `_apply_growth_rules` do fork), o gráfico de tendência que termina hoje (#2262) e o ativo fora do total a partir do dia da venda (#2266). As partes da aba de performance (#1096) e dos serviços de investido/performance ficaram de fora com ela.
 
 ## Features
 
@@ -124,7 +125,7 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | cache market quotes per symbol and throttle calls per instance | assets | [#1934](https://github.com/securo-finance/securo/pull/1934) | `7a699ef5` | 🟢 Limpo | ✅ lote 1 |
 | refuse a valuation method the product does not use | assets | [#1942](https://github.com/securo-finance/securo/pull/1942) | `f46ee68b` | 🟢 Limpo | ✅ lote 1 |
 | lock wallets in id order when reordering them | assets | [#1944](https://github.com/securo-finance/securo/pull/1944) | `be4e9aca` | 🟡 Leve | ⏭️ depende de #1938 (reordenar carteiras) |
-| share batch closes across workspaces in the scheduled price refresh | assets | [#1939](https://github.com/securo-finance/securo/pull/1939) | `ed5d017e` | 🟠 Médio | ⬜ |
+| share batch closes across workspaces in the scheduled price refresh | assets | [#1939](https://github.com/securo-finance/securo/pull/1939) | `ed5d017e` | 🟠 Médio | ✅ lote 4 |
 | refuse an asset value the column cannot hold | assets | [#1952](https://github.com/securo-finance/securo/pull/1952) | `f59a2e54` | 🟠 Médio | ⏭️ depende de #1096 (valor bruto e preço por snapshot no sync) |
 | value the Assets screen at today and leave out future-dated valuations | assets | [#1957](https://github.com/securo-finance/securo/pull/1957) | `91811c49` | 🟢 Limpo | ✅ lote 1 |
 | perf: read each currency's FX series once for the portfolio trend | assets | [#1961](https://github.com/securo-finance/securo/pull/1961) | `b535a821` | 🟢 Limpo | ✅ lote 1 |
@@ -145,9 +146,9 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | leave archived holdings out of the import's recheck and wallet warning | assets | [#2257](https://github.com/securo-finance/securo/pull/2257) | `b4f87618` | 🟢 Limpo | ✅ lote 1 |
 | lock a buy's matching holdings in id order | assets | [#2259](https://github.com/securo-finance/securo/pull/2259) | `d0e8a32d` | 🟡 Leve | ✅ lote 1 |
 | keep a scheduled sale out of the portfolio trend until its date | assets | [#2260](https://github.com/securo-finance/securo/pull/2260) | `807b27be` | 🟢 Limpo | ✅ lote 1 |
-| keep a holding with a future sale date held until that day | assets | [#2181](https://github.com/securo-finance/securo/pull/2181) | `53886d4b` | 🔴 Pesado | ⬜ |
-| end the portfolio trend chart today | assets | [#2262](https://github.com/securo-finance/securo/pull/2262) | `c77d66e5` | 🟠 Médio | ⬜ |
-| leave an asset out of the portfolio total from its sale day | assets | [#2266](https://github.com/securo-finance/securo/pull/2266) | `81c2d723` | 🟠 Médio | ⬜ |
+| keep a holding with a future sale date held until that day | assets | [#2181](https://github.com/securo-finance/securo/pull/2181) | `53886d4b` | 🔴 Pesado | ✅ lote 4 |
+| end the portfolio trend chart today | assets | [#2262](https://github.com/securo-finance/securo/pull/2262) | `c77d66e5` | 🟠 Médio | ✅ lote 4 |
+| leave an asset out of the portfolio total from its sale day | assets | [#2266](https://github.com/securo-finance/securo/pull/2266) | `81c2d723` | 🟠 Médio | ✅ lote 4 |
 
 ### Transações, contas e cartão
 

@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Upload
 from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.app_clock import app_today
 from app.core.auth import current_active_user
 from app.core.database import get_async_session
 from app.core.workspace_context import (
@@ -230,7 +231,11 @@ async def portfolio_trend(
     ctx: WorkspaceContext = Depends(current_workspace),
     session: AsyncSession = Depends(get_async_session),
 ):
-    return await asset_service.get_portfolio_trend(session, ctx.workspace.id, ctx.user_id)
+    # The chart ends today, so its last point equals the holdings list and
+    # the dashboard; entries dated ahead stay stored and show from their day.
+    return await asset_service.get_portfolio_trend(
+        session, ctx.workspace.id, ctx.user_id, until=app_today()
+    )
 
 
 # ----------------------------------------------------------------------------
