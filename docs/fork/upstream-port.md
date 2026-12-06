@@ -22,6 +22,7 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 ## Lotes
 
 - **Lote 1** (2026-12-06): fixes e perfs 🟢 e 🟡, por cherry-pick em ordem cronológica. 79 entraram. 23 ficaram ⏭️ porque dependem de features ainda não portadas; voltam quando a feature entrar. Os testes do upstream que dependem dessas features (suspensão, RLS, half-up do #1995) foram tirados dos arquivos portados.
+- **Lote 2** (2026-12-06): câmbio e Pluggy. Entraram o #1995 (conversões arredondadas half-up e com limite), o #2159 que dependia dele, o #2123 (payees de transferência Pluggy por CPF/CNPJ), o #2236 que dependia dele e o #2267 (cobranças do cartão Nubank casadas com o Open Finance). O teste half-up de recorrentes tirado no lote 1 voltou. #1952 e #1989 (valores de ativo acima de 1 bilhão) ficaram ⏭️.
 
 ## Features
 
@@ -123,13 +124,13 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | refuse a valuation method the product does not use | assets | [#1942](https://github.com/securo-finance/securo/pull/1942) | `f46ee68b` | 🟢 Limpo | ✅ lote 1 |
 | lock wallets in id order when reordering them | assets | [#1944](https://github.com/securo-finance/securo/pull/1944) | `be4e9aca` | 🟡 Leve | ⏭️ depende de #1938 (reordenar carteiras) |
 | share batch closes across workspaces in the scheduled price refresh | assets | [#1939](https://github.com/securo-finance/securo/pull/1939) | `ed5d017e` | 🟠 Médio | ⬜ |
-| refuse an asset value the column cannot hold | assets | [#1952](https://github.com/securo-finance/securo/pull/1952) | `f59a2e54` | 🟠 Médio | ⬜ |
+| refuse an asset value the column cannot hold | assets | [#1952](https://github.com/securo-finance/securo/pull/1952) | `f59a2e54` | 🟠 Médio | ⏭️ depende de #1096 (valor bruto e preço por snapshot no sync) |
 | value the Assets screen at today and leave out future-dated valuations | assets | [#1957](https://github.com/securo-finance/securo/pull/1957) | `91811c49` | 🟢 Limpo | ✅ lote 1 |
 | perf: read each currency's FX series once for the portfolio trend | assets | [#1961](https://github.com/securo-finance/securo/pull/1961) | `b535a821` | 🟢 Limpo | ✅ lote 1 |
 | fall back to showing archive toggle when archived-count request fails | assets | [#2004](https://github.com/securo-finance/securo/pull/2004) | `7ee7289a` | 🟡 Leve | ⏭️ depende de #2000 ("mostrar arquivados" condicional) |
 | performance tab follow-ups from #1096 | assets | [#2057](https://github.com/securo-finance/securo/pull/2057) | `445d10af` | 🟠 Médio | ⬜ |
 | give the performance chart distinct Y labels on small returns | assets | [#2082](https://github.com/securo-finance/securo/pull/2082) | `7d605ebd` | 🟠 Médio | ⬜ |
-| hold valuations of a billion and refuse larger ones with a 422 | assets | [#1989](https://github.com/securo-finance/securo/pull/1989) | `12812c58` | 🟠 Médio | ⬜ |
+| hold valuations of a billion and refuse larger ones with a 422 | assets | [#1989](https://github.com/securo-finance/securo/pull/1989) | `12812c58` | 🟠 Médio | ⏭️ migration 144 em cima das do operator; depende de #1952 |
 | preserve eight-decimal share quantities | assets | [#2028](https://github.com/securo-finance/securo/pull/2028) | `4ce46f83` | 🟠 Médio | ⬜ |
 | only say valuations limit the risk window when they do, and drop the sign on volatility | assets | [#2160](https://github.com/securo-finance/securo/pull/2160) | `0f7a2c6e` | 🟠 Médio | ⬜ |
 | write quantities as plain decimals in the account language | assets | [#2161](https://github.com/securo-finance/securo/pull/2161) | `781e1cb8` | 🟡 Leve | ✅ lote 1 |
@@ -222,9 +223,9 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | make the manual rate refresh an admin action | fx | [#1943](https://github.com/securo-finance/securo/pull/1943) | `d119929c` | 🟡 Leve | ✅ lote 1 |
 | keep typed primary conversion on transfer and post-today date-only moves | fx | [#1997](https://github.com/securo-finance/securo/pull/1997) | `4ae60980` | 🟢 Limpo | ✅ lote 1 |
 | find owners in another currency through users, not a literal id list | currency | [#2078](https://github.com/securo-finance/securo/pull/2078) | `37efac3d` | 🟡 Leve | ✅ lote 1 |
-| reject non-finite conversions, bound synced stamps, and handle overflow in MCP preview | fx | [#1995](https://github.com/securo-finance/securo/pull/1995) | `89324084` | 🟠 Médio | ⬜ |
+| reject non-finite conversions, bound synced stamps, and handle overflow in MCP preview | fx | [#1995](https://github.com/securo-finance/securo/pull/1995) | `89324084` | 🟠 Médio | ✅ lote 2 |
 | restamp each workspace with one query, not one per user | fx | [#2107](https://github.com/securo-finance/securo/pull/2107) | `f9f8f572` | 🟡 Leve | ⏭️ depende de #1881 (RLS) |
-| round backfilled conversions half up like every other stamp | fx | [#2159](https://github.com/securo-finance/securo/pull/2159) | `57f57dab` | 🟡 Leve | ⏭️ depende de #1995 (arredondamento half-up nos stamps) |
+| round backfilled conversions half up like every other stamp | fx | [#2159](https://github.com/securo-finance/securo/pull/2159) | `57f57dab` | 🟡 Leve | ✅ lote 2 |
 | clear typed primary amount when a recurring placeholder is replaced by a real charge | fx | [#1996](https://github.com/securo-finance/securo/pull/1996) | `c356f4df` | 🟡 Leve | ✅ lote 1 |
 
 ### Import, conexões, plugins e MCP
@@ -243,12 +244,12 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | speak to customers in the connect dialog on a hosted instance | connections | [#2090](https://github.com/securo-finance/securo/pull/2090) | `689d56cc` | 🟡 Leve | ⏭️ só instância gerenciada |
 | let the connection dialog scroll when its form is taller than the screen | plugins | [#2200](https://github.com/securo-finance/securo/pull/2200) | `c9147c9b` | 🟡 Leve | ✅ lote 1 |
 | derive open-cycle debt when credit card reports unpublished zero balance | pluggy | [#2070](https://github.com/securo-finance/securo/pull/2070) | `94b6c2da` | 🟡 Leve | ✅ lote 1 |
-| resolve Pluggy transfer payees by tax id | pluggy | [#2123](https://github.com/securo-finance/securo/pull/2123) | `4e9a45b3` | 🟠 Médio | ⬜ |
+| resolve Pluggy transfer payees by tax id | pluggy | [#2123](https://github.com/securo-finance/securo/pull/2123) | `4e9a45b3` | 🟠 Médio | ✅ lote 2 |
 | leave a new connection's routines to the schedule when its integration syncs | plugins | [#2189](https://github.com/securo-finance/securo/pull/2189) | `64fcdae7` | 🟢 Limpo | ✅ lote 1 |
-| treat transfers between different people as income or expense | pluggy | [#2236](https://github.com/securo-finance/securo/pull/2236) | `e97296f4` | 🟡 Leve | ⏭️ depende de #2123 (payees de transferência Pluggy por CPF/CNPJ) |
+| treat transfers between different people as income or expense | pluggy | [#2236](https://github.com/securo-finance/securo/pull/2236) | `e97296f4` | 🟡 Leve | ✅ lote 2 |
 | extend nginx timeout and handle 504 on manual sync | connections | [#2075](https://github.com/securo-finance/securo/pull/2075) | `c04b5943` | 🟠 Médio | ⬜ |
 | read Nubank Pix names from OFX memos and match rows to their synced copy | import | [#2237](https://github.com/securo-finance/securo/pull/2237) | `f3a863ce` | 🟡 Leve | ✅ lote 1 |
-| match Nubank card charges to their Open Finance rows | import | [#2267](https://github.com/securo-finance/securo/pull/2267) | `156fd5a7` | 🟠 Médio | ⬜ |
+| match Nubank card charges to their Open Finance rows | import | [#2267](https://github.com/securo-finance/securo/pull/2267) | `156fd5a7` | 🟠 Médio | ✅ lote 2 |
 | smooth the first bank connection on a hosted instance | connections | [#2282](https://github.com/securo-finance/securo/pull/2282) | `e17413e7` | 🟠 Médio | ⬜ |
 
 ### Agentes, chat e onboarding
