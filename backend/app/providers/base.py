@@ -130,6 +130,18 @@ class AccountData:
     # `credit_limit - available_credit`. None = the provider said no such
     # thing, and `balance` is the debt as usual.
     available_credit: Optional[Decimal] = None
+    # The balance as any non-card account reads it, when the provider read
+    # this one as a card. The sync keeps the type stored on the row over the
+    # provider's label, and a row stored as another type (bunq calls its
+    # current and savings accounts CARD) stores this instead of the card
+    # reading. None = the provider did not read it as a card.
+    non_card_balance: Optional[Decimal] = None
+    # Whether the provider actually published this account's balance.
+    # None means unspecified; Pluggy sets False on a credit card reporting
+    # balance == 0 without confirming zero utilization via creditLimit and
+    # availableCreditLimit (e.g. Santander Open Finance, issue #1254), and
+    # True when balance != 0 or full credit limit is confirmed available.
+    balance_published: Optional[bool] = None
 
 
 @dataclass

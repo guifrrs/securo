@@ -17,12 +17,13 @@ import {
 } from 'lucide-react'
 
 import { assets as assetsApi, assetGroups as assetGroupsApi } from '@/lib/api'
-import { formatCurrency, forwardArrow, ltrAmount } from '@/lib/format'
+import { formatCurrency, formatUnits, forwardArrow, ltrAmount } from '@/lib/format'
 import type { AssetImportPreview, AssetImportRowError, AssetOrderImport } from '@/types'
 import { ImportHistory } from '@/components/import-history'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { useWorkspace } from '@/contexts/workspace-context'
+import { useDisplayLocale } from '@/hooks/use-display-locale'
 
 /** The Securo fields a CSV column can be mapped to; `*` marks the required ones. */
 const MAPPABLE_FIELDS = [
@@ -50,9 +51,14 @@ const MINOR_UNIT_CURRENCIES = new Set(['GBp', 'GBX', 'gbx', 'ZAc', 'ZAC'])
 /**
  * The amount as the file stated it. Intl reads "GBp" as GBP and would show a
  * pence price at 100 times its value, so a minor-unit row keeps the label the
- * file used instead of a currency symbol.
+ * file used instead of a currency symbol. A file that states no currency gets
+ * the bare number, still in the workspace's decimal separator, with the 12
+ * decimals a ledger price keeps and no exponent.
  */
-function statedAmount(amount: number, currency: string, locale: string) {
+function statedAmount(amount: number, currency: string | null, locale: string) {
+  if (!currency) {
+    return ltrAmount(new Intl.NumberFormat(locale, { maximumFractionDigits: 12, useGrouping: false }).format(amount))
+  }
   if (!MINOR_UNIT_CURRENCIES.has(currency)) return formatCurrency(amount, currency, locale)
   const digits = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   return ltrAmount(`${digits.format(amount)} ${currency}`)
@@ -66,7 +72,7 @@ function statedAmount(amount: number, currency: string, locale: string) {
  */
 function moneyCell(order: AssetOrderImport, field: 'price' | 'fee', locale: string) {
   const amount = order[field]
-  const stated = order.currency ? statedAmount(amount, order.currency, locale) : String(amount)
+  const stated = statedAmount(amount, order.currency, locale)
   const converted = field === 'price' ? order.converted_price : order.converted_fee
   if (converted == null || !order.converted_currency) return stated
   return (
@@ -87,8 +93,10 @@ function moneyCell(order: AssetOrderImport, field: 'price' | 'fee', locale: stri
  * there. Two importers that look different teach the same person two habits.
  */
 export function AssetImportPanel() {
-  const { t, i18n } = useTranslation()
-  const locale = i18n.resolvedLanguage ?? i18n.language
+  const { t } = useTranslation()
+  // The workspace number format, like the holdings: quantity, price and fee
+  // in the preview read the same as they will once imported.
+  const locale = useDisplayLocale()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { canWrite } = useWorkspace()
@@ -445,7 +453,7 @@ export function AssetImportPanel() {
                           <span className="mt-0.5 block text-xs font-normal text-muted-foreground tabular-nums sm:hidden">
                             {entry.order.kind === 'split'
                               ? `${entry.order.date} · ${t('assetImport.kind.split')} · ${t('assetImport.splitRatio', { old: entry.order.old_units, new: entry.order.new_units })}`
-                              : `${entry.order.date} · ${t(`assetImport.kind.${entry.order.kind}`)} · ${entry.order.quantity} × ${entry.order.currency ? statedAmount(entry.order.price, entry.order.currency, locale) : entry.order.price}${entry.order.fee ? ` · ${t('assetImport.field.fee')} ${entry.order.currency ? statedAmount(entry.order.fee, entry.order.currency, locale) : entry.order.fee}` : ''}`}
+                              : `${entry.order.date} · ${t(`assetImport.kind.${entry.order.kind}`)} · ${formatUnits(entry.order.quantity, locale)} × ${statedAmount(entry.order.price, entry.order.currency, locale)}${entry.order.fee ? ` · ${t('assetImport.field.fee')} ${statedAmount(entry.order.fee, entry.order.currency, locale)}` : ''}`}
                           </span>
                         </td>
                         <td className="hidden px-3 py-1.5 sm:table-cell">{entry.order.date}</td>
@@ -472,7 +480,7 @@ export function AssetImportPanel() {
                         ) : (
                           <>
                             <td className="hidden px-3 py-1.5 text-end tabular-nums sm:table-cell">
-                              {entry.order.quantity}
+                              {formatUnits(entry.order.quantity, locale)}
                             </td>
                             <td className="hidden px-3 py-1.5 text-end tabular-nums sm:table-cell">
                               {moneyCell(entry.order, 'price', locale)}

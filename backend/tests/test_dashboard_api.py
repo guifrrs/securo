@@ -49,7 +49,7 @@ async def test_spending_by_category(client, auth_headers, test_transactions):
     assert totals == {
         "Alimentação": pytest.approx(45.0),
         "Transporte": pytest.approx(25.5),
-        "Sem categoria": pytest.approx(39.9),
+        "Uncategorized": pytest.approx(39.9),
     }
 
 

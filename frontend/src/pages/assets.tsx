@@ -54,7 +54,8 @@ import { getStaleProviderValueDate } from '@/lib/asset-provider-freshness'
 import { getAssetValuePrimary, getPortfolioShare, getPortfolioTotalPrimary } from '@/lib/asset-portfolio-share'
 import { formatTransactionTotal, getTransactionTotalCurrency } from '@/lib/asset-transaction-total'
 import { MAX_SPLIT_UNITS, canRecordSplit, formatSplitRatio, parseSplitUnits } from '@/lib/asset-split'
-import { formatCurrency } from '@/lib/format'
+import { compactTickStep, formatCompactNumber, formatCurrency, formatUnits, unitsInputValue } from '@/lib/format'
+import { assetErrorMessage } from '@/lib/asset-error-message'
 
 // Renders a logo image when one is available, falling back to the asset's
 // type-based Lucide icon on missing URL or broken image. Uses the type's
@@ -176,13 +177,6 @@ const SHOW_SOLD_KEY = 'securo:assets:showSold'
 // diagnosable — e.g. the oversell guard message, or a "Not Found" when a
 // transaction endpoint is missing because the backend is older than the
 // frontend (issue #315) — rather than a cryptic "Error".
-function assetErrorMessage(e: unknown, fallback: string): string {
-  const resp = (e as { response?: { data?: { detail?: unknown }; status?: number } })?.response
-  const detail = resp?.data?.detail
-  if (typeof detail === 'string' && detail.trim()) return detail
-  return resp?.status ? `${fallback} (${resp.status})` : fallback
-}
-
 /** What a rate-limited portfolio refresh already wrote before it stopped. */
 interface RateLimitedRefresh {
   refreshed: number
@@ -801,7 +795,7 @@ export default function AssetsPage() {
     resetMarketPriceForm()
     if (asset.valuation_method === 'market_price' && asset.ticker) {
       setFormTickerQuery(asset.ticker)
-      setFormUnits(asset.units?.toString() ?? '')
+      setFormUnits(unitsInputValue(asset.units))
       // Synthesize a quote from the cached fields so the preview shows
       // immediately — we skip a round-trip to yfinance on edit open.
       if (asset.last_price != null) {
@@ -833,7 +827,11 @@ export default function AssetsPage() {
       type: formType,
       currency: formCurrency,
       group_id: formGroupId || null,
-      valuation_method: formMethod,
+      // Only a create picks how the value is kept: an edit cannot change it
+      // (the buttons are disabled and the service drops the field), so sending
+      // the stored value back would only let a row outside the accepted set
+      // fail every later edit with a 422.
+      ...(editingAsset ? {} : { valuation_method: formMethod }),
     }
 
     // A ledger-backed holding derives its buy date, quantity and cost basis
@@ -1125,7 +1123,7 @@ export default function AssetsPage() {
               <>
                 {/* Quant. */}
                 <div className="text-end tabular-nums text-muted-foreground">
-                  {asset.units != null ? mask(`${asset.units}`) : '—'}
+                  {asset.units != null ? mask(formatUnits(asset.units, locale)) : '—'}
                 </div>
                 {/* Preço Médio */}
                 <div className="text-end tabular-nums">
@@ -2348,12 +2346,7 @@ function PortfolioChart({
   const [selectedSeriesKey, setSelectedSeriesKey] = useState<string | null>(null)
   const isStacked = drawMode === 'stacked'
 
-  const formatCompact = (v: number) => {
-    const abs = Math.abs(v)
-    if (abs >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`
-    if (abs >= 1_000) return `${(v / 1_000).toFixed(abs >= 10_000 ? 0 : 1)}k`
-    return v.toLocaleString(loc, { maximumFractionDigits: 0 })
-  }
+  const formatCompact = (v: number) => formatCompactNumber(v, loc)
 
   // Compute the series list and rewrite trend rows based on the selected
   // mode. Wallet mode rolls all assets sharing a group_id into a single
@@ -2769,6 +2762,9 @@ function AssetDetail({
     }
     return pts
   }, [trendWithPurchase, assetTrades])
+  // The axis spans only the data's own range, so its ticks can sit close
+  // together; the step keeps their labels apart.
+  const valueTickStep = useMemo(() => compactTickStep(chartData.map((p) => Number(p.amount))), [chartData])
 
   // Build value history with purchase as the initial entry
   const valuesWithPurchase = useMemo(() => {
@@ -2860,14 +2856,7 @@ function AssetDetail({
                   tickLine={false}
                   width={56}
                   domain={['dataMin', 'dataMax']}
-                  tickFormatter={(v: number) => {
-                    const abs = Math.abs(v)
-                    let formatted: string
-                    if (abs >= 1_000_000) formatted = `${(v / 1_000_000).toFixed(1)}M`
-                    else if (abs >= 1_000) formatted = `${(v / 1_000).toFixed(abs >= 10_000 ? 0 : 1)}k`
-                    else formatted = v.toLocaleString(loc, { maximumFractionDigits: 0 })
-                    return mask(formatted)
-                  }}
+                  tickFormatter={(v: number) => mask(formatCompactNumber(v, loc, valueTickStep))}
                 />
                 <RechartsTooltip
                   content={({ active, payload, label }) => {
@@ -2910,8 +2899,8 @@ function AssetDetail({
                                 color: tx.kind === 'buy' ? '#10B981' : '#F43F5E',
                               }}
                             >
-                              {tx.kind === 'buy' ? t('assets.txBuy') : t('assets.txSell')} {mask(`${tx.quantity}`)} ×{' '}
-                              {mask(formatCurrency(tx.price, currency, loc))}
+                              {tx.kind === 'buy' ? t('assets.txBuy') : t('assets.txSell')}{' '}
+                              {mask(formatUnits(tx.quantity, loc))} × {mask(formatCurrency(tx.price, currency, loc))}
                             </div>
                           ),
                         )}
@@ -3177,7 +3166,7 @@ function AssetTransactionsTab({
     setEditingTx(tx)
     setFormKind(tx.kind)
     setFormHolding(tx.asset_id)
-    setFormQuantity(`${tx.quantity}`)
+    setFormQuantity(unitsInputValue(tx.quantity))
     setFormPrice(`${tx.price}`)
     setFormFee(tx.fee ? `${tx.fee}` : '')
     setFormOldUnits(`${tx.old_units ?? ''}`)
@@ -3293,7 +3282,7 @@ function AssetTransactionsTab({
                       splitRatio(tx, locale)
                     ) : (
                       <>
-                        {mask(`${tx.quantity}`)} × {mask(formatCurrency(tx.price, cur, locale))}
+                        {mask(formatUnits(tx.quantity, locale))} × {mask(formatCurrency(tx.price, cur, locale))}
                       </>
                     )}
                   </p>
@@ -3477,7 +3466,7 @@ function AssetTransactionsTab({
                 {oversell && (
                   <p className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-400">
                     <AlertTriangle size={13} className="shrink-0" />
-                    {t('assets.oversellWarning', { available: selectedHeldUnits })}
+                    {t('assets.oversellWarning', { available: formatUnits(selectedHeldUnits, locale) })}
                   </p>
                 )}
                 {formQuantity && formPrice && parseFloat(formQuantity) > 0 && (
@@ -3600,7 +3589,7 @@ export function HoldingLedger({
                   splitRatio(tx, locale)
                 ) : (
                   <>
-                    {mask(`${tx.quantity}`)} × {mask(formatCurrency(tx.price, asset.currency, locale))}
+                    {mask(formatUnits(tx.quantity, locale))} × {mask(formatCurrency(tx.price, asset.currency, locale))}
                   </>
                 )}
               </span>
@@ -3848,7 +3837,7 @@ export function AddHoldingTransactionDialog({
               {oversell && (
                 <p className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-400">
                   <AlertTriangle size={13} className="shrink-0" />
-                  {t('assets.oversellWarning', { available: heldUnits })}
+                  {t('assets.oversellWarning', { available: formatUnits(heldUnits, locale) })}
                 </p>
               )}
               {quantity && price && parseFloat(quantity) > 0 && (

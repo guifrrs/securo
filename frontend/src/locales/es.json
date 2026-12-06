@@ -828,6 +828,7 @@
     "passkeyNeverUsed": "Nunca"
   },
   "dashboard": {
+    "uncategorized": "Sin categorizar",
     "title": "Inicio",
     "greetingMorning": "Buenos días",
     "greetingAfternoon": "Buenas tardes",
@@ -2227,7 +2228,8 @@
       "split_in_future": "un split no puede tener fecha futura",
       "nothing_held_before_split": "no hay unidades antes del split",
       "too_large": "dejaría el activo demasiado grande para guardarlo",
-      "holding_moved": "la posición cambió de nombre o de cartera mientras se ejecutaba la importación"
+      "holding_moved": "la posición cambió de nombre o de cartera, o se archivó, mientras se ejecutaba la importación",
+      "ambiguous_holding": "esta cartera tiene más de una posición manual de este activo; registra la orden en la que corresponda"
     },
     "splitRatio": "{{old}} → {{new}}"
   },
@@ -2370,6 +2372,7 @@
     "sourcePurchase": "Compra",
     "valueAdded": "Valor agregado",
     "valueDeleted": "Valor eliminado",
+    "valueTooLarge": "{{field}} es demasiado grande. El máximo permitido es {{max}}.",
     "sold": "Vendido",
     "synced": "Sincronizado",
     "syncedFrom": "Sincronizado desde {{source}}",
@@ -2949,6 +2952,7 @@
     "retentionCount": "Keep latest",
     "nextRun": "Next run",
     "secretNotice": "Backups intentionally exclude user auth data, passkeys, provider credentials, and bank tokens.",
+    "readOnlyNotice": "Este espacio de trabajo es de solo lectura para ti: puedes descargar copias de seguridad, pero no crearlas, programarlas ni restaurarlas.",
     "scheduleLabel": "Schedule",
     "restoreError": "Could not restore backup",
     "scheduleDescription": "Los procesos comprueban cada hora las programaciones habilitadas. Tu despliegue debe tener habilitado el almacenamiento persistente de copias de seguridad para que los archivos ZIP programados se conserven.",
@@ -3024,7 +3028,8 @@
       "updated": "Usuario actualizado",
       "deleted": "Usuario eliminado",
       "confirmDeleteTitle": "¿Eliminar usuario?",
-      "confirmDeleteDesc": "Esto eliminará permanentemente al usuario {{email}} y todos sus datos. Esta acción no se puede deshacer.",
+      "confirmDeleteDesc": "Esto eliminará permanentemente al usuario {{email}} y los espacios de trabajo a los que solo él tiene acceso. Lo que añadió a espacios de trabajo de otras personas se conserva. Esta acción no se puede deshacer.",
+      "soleOwner": "\"{{workspace}}\" tiene otros miembros y ningún otro propietario. Haz propietario a uno de ellos, o elimínalos, antes de eliminar a este usuario.",
       "reason": "Motivo",
       "reasonPlaceholder": "¿Por qué se hace este cambio?",
       "reasonHint": "Queda registrado en el registro de accesos y se muestra a la cuenta afectada.",
@@ -3744,6 +3749,7 @@
     "planIntro": "Esto es lo que cambia en este espacio de trabajo:",
     "planFailed": "No se pudo cargar lo que esto cambiaría.",
     "planChanged": "Algo cambió desde esta vista previa. Revísala de nuevo.",
+    "runnerUnavailable": "No se puede conectar con el ejecutor de plugins. Asegúrate de que el servicio de plugins esté en ejecución e inténtalo de nuevo.",
     "privacy": "Este plugin solo añade datos a este espacio de trabajo. No se envía nada a ningún sitio.",
     "history": "Las transacciones conservan las categorías que ya tienen.",
     "confirm": {

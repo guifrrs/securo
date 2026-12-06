@@ -828,6 +828,7 @@
     "passkeyNeverUsed": "Nunca"
   },
   "dashboard": {
+    "uncategorized": "Sem categoria",
     "title": "Painel",
     "greetingMorning": "Bom dia",
     "greetingAfternoon": "Boa tarde",
@@ -2226,7 +2227,8 @@
       "split_in_future": "o desdobramento não pode ter data futura",
       "nothing_held_before_split": "nenhuma unidade detida antes do desdobramento",
       "too_large": "deixaria o ativo demasiado grande para guardar",
-      "holding_moved": "a posição foi renomeada ou mudou de carteira enquanto a importação decorria"
+      "holding_moved": "a posição foi renomeada, mudou de carteira ou foi arquivada enquanto a importação decorria",
+      "ambiguous_holding": "esta carteira tem mais de uma posição manual deste ativo; registe a ordem na posição certa"
     },
     "splitRatio": "{{old}} → {{new}}"
   },
@@ -2369,6 +2371,7 @@
     "sourcePurchase": "Compra",
     "valueAdded": "Valor adicionado",
     "valueDeleted": "Valor eliminado",
+    "valueTooLarge": "{{field}} é demasiado grande. O máximo permitido é {{max}}.",
     "sold": "Vendido",
     "synced": "Sincronizado",
     "syncedFrom": "Sincronizado via {{source}}",
@@ -2885,6 +2888,7 @@
     "downloadNow": "Baixar ZIP",
     "download": "Baixar",
     "secretNotice": "Backups excluem intencionalmente autenticação de usuários, passkeys, credenciais de provedores e tokens bancários.",
+    "readOnlyNotice": "Este workspace está só de leitura para si: pode transferir cópias de segurança, mas não criá-las, agendá-las nem restaurá-las.",
     "scheduleTitle": "Agendamento e retenção",
     "scheduleDescription": "De hora a hora, os processos em segundo plano verificam os agendamentos ativos. A sua instalação tem de ativar o armazenamento persistente de backups para preservar os ZIP agendados.",
     "scheduleLabel": "Agenda",
@@ -3023,7 +3027,8 @@
       "updated": "Utilizador atualizado",
       "deleted": "Utilizador eliminado",
       "confirmDeleteTitle": "Eliminar utilizador?",
-      "confirmDeleteDesc": "Isto eliminará permanentemente o utilizador {{email}} e todos os respetivos dados. Esta ação não pode ser desfeita.",
+      "confirmDeleteDesc": "Isto eliminará permanentemente o utilizador {{email}} e os espaços de trabalho a que só ele tem acesso. O que adicionou a espaços de trabalho de outras pessoas é mantido. Esta ação não pode ser desfeita.",
+      "soleOwner": "\"{{workspace}}\" tem outros membros e nenhum outro proprietário. Torna um deles proprietário, ou remove-os, antes de eliminar este utilizador.",
       "reason": "Motivo",
       "reasonPlaceholder": "Por que está a ser feita esta alteração?",
       "reasonHint": "Fica registado no registo de acessos e aparece para a conta afetada.",
@@ -3743,6 +3748,7 @@
     "planIntro": "Isto é o que muda neste espaço de trabalho:",
     "planFailed": "Não foi possível carregar o que isto mudaria.",
     "planChanged": "Algo mudou desde esta pré-visualização. Reveja-a de novo.",
+    "runnerUnavailable": "Não foi possível contactar o executor de plugins. Certifique-se de que o serviço de plugins está em execução e tente novamente.",
     "privacy": "Este plugin só adiciona dados a este espaço de trabalho. Nada é enviado para fora.",
     "history": "As transações mantêm as categorias que já têm.",
     "confirm": {

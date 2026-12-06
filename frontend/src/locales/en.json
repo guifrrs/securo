@@ -826,6 +826,7 @@
     "passkeyNeverUsed": "Never"
   },
   "dashboard": {
+    "uncategorized": "Uncategorized",
     "title": "Dashboard",
     "greetingMorning": "Good morning",
     "greetingAfternoon": "Good afternoon",
@@ -2221,7 +2222,8 @@
       "split_in_future": "a split can't be dated in the future",
       "nothing_held_before_split": "no units held before the split",
       "too_large": "would leave the holding too large to store",
-      "holding_moved": "the holding was renamed or moved to another wallet while the import ran"
+      "holding_moved": "the holding was renamed, moved to another wallet or archived while the import ran",
+      "ambiguous_holding": "this wallet has more than one hand-kept holding of this ticker; record the order on the one you mean"
     },
     "splitRatio": "{{old}} → {{new}}"
   },
@@ -2361,6 +2363,7 @@
     "sourcePurchase": "Purchase",
     "valueAdded": "Value added",
     "valueDeleted": "Value deleted",
+    "valueTooLarge": "{{field}} is too large. The most it can be is {{max}}.",
     "sold": "Sold",
     "synced": "Synced",
     "syncedFrom": "Synced from {{source}}",
@@ -2934,6 +2937,7 @@
     "retentionCount": "Keep latest",
     "nextRun": "Next run",
     "secretNotice": "Backups intentionally exclude user auth data, passkeys, provider credentials, and bank tokens.",
+    "readOnlyNotice": "This workspace is read-only for you: you can download backups, but not create, schedule or restore them.",
     "scheduleLabel": "Schedule",
     "restoreError": "Could not restore backup",
     "scheduleDescription": "Hourly workers check enabled schedules. Your deployment must enable persistent backup storage before scheduled ZIPs are durable.",
@@ -3009,7 +3013,8 @@
       "updated": "User updated",
       "deleted": "User deleted",
       "confirmDeleteTitle": "Delete user?",
-      "confirmDeleteDesc": "This will permanently delete the user {{email}} and all their data. This action cannot be undone.",
+      "confirmDeleteDesc": "This will permanently delete the user {{email}} and the workspaces only they have access to. What they added to other people's workspaces is kept. This action cannot be undone.",
+      "soleOwner": "\"{{workspace}}\" has other members and no other owner. Make one of them an owner, or remove them, before deleting this user.",
       "reason": "Reason",
       "reasonPlaceholder": "Why is this change being made?",
       "reasonHint": "Recorded in the access log and shown to the affected account.",
@@ -3729,6 +3734,7 @@
     "planIntro": "This is what changes in this workspace:",
     "planFailed": "Couldn't load what this would change.",
     "planChanged": "Something changed since this preview. Review it again.",
+    "runnerUnavailable": "The plugin runner can't be reached. Make sure the plugins service is running and try again.",
     "privacy": "This plugin only adds data to this workspace. Nothing is sent anywhere.",
     "history": "Transactions keep the categories they already have.",
     "confirm": {

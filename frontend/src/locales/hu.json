@@ -826,6 +826,7 @@
     "passkeyNeverUsed": "Soha"
   },
   "dashboard": {
+    "uncategorized": "Kategorizálatlan",
     "title": "Áttekintés",
     "greetingMorning": "Jó reggelt",
     "greetingAfternoon": "Jó napot",
@@ -2221,7 +2222,8 @@
       "split_in_future": "a felosztás nem lehet jövőbeli dátumú",
       "nothing_held_before_split": "a felosztás előtt nincs darab a pozícióban",
       "too_large": "a pozíció túl nagy lenne a mentéshez",
-      "holding_moved": "a pozíció az import közben átnevezésre került vagy másik pénztárcába került"
+      "holding_moved": "a pozíció az import közben átnevezésre, másik pénztárcába vagy archiválásra került",
+      "ambiguous_holding": "ebben a pénztárcában több kézzel vezetett pozíció van ehhez a tickerhez; rögzítse a megbízást a megfelelőn"
     },
     "splitRatio": "{{old}} → {{new}}"
   },
@@ -2363,6 +2365,7 @@
     "sourcePurchase": "Vásárlás",
     "valueAdded": "Érték hozzáadva",
     "valueDeleted": "Érték törölve",
+    "valueTooLarge": "{{field}}: az érték túl nagy. A legnagyobb megengedett érték {{max}}.",
     "sold": "Eladva",
     "synced": "Szinkronizálva",
     "syncedFrom": "Szinkronizálva innen: {{source}}",
@@ -2934,6 +2937,7 @@
     "retentionCount": "Legutóbbi mentések száma",
     "nextRun": "Következő futtatás",
     "secretNotice": "A biztonsági mentések szándékosan nem tartalmaznak felhasználói hitelesítési adatokat, jelkulcsokat, szolgáltatói hozzáférési adatokat és banki tokeneket.",
+    "readOnlyNotice": "Ez a munkaterület számodra csak olvasható: a biztonsági mentéseket letöltheted, de nem hozhatsz létre, nem ütemezhetsz és nem állíthatsz vissza.",
     "scheduleLabel": "Ütemezés",
     "restoreError": "Nem sikerült visszaállítani a biztonsági mentést",
     "scheduleDescription": "Az óránként futó háttérfolyamatok ellenőrzik az engedélyezett ütemezéseket. Ahhoz, hogy az ütemezett ZIP-fájlok tartósan megmaradjanak, a telepítésben engedélyezni kell a biztonsági mentések állandó tárolását.",
@@ -3009,7 +3013,8 @@
       "updated": "Felhasználó frissítve",
       "deleted": "Felhasználó törölve",
       "confirmDeleteTitle": "Törlöd a felhasználót?",
-      "confirmDeleteDesc": "Ezzel véglegesen törlöd a(z) {{email}} felhasználót és az összes adatát. Ez a művelet nem vonható vissza.",
+      "confirmDeleteDesc": "Ezzel véglegesen törlöd a(z) {{email}} felhasználót és azokat a munkaterületeket, amelyekhez csak ő fér hozzá. Amit mások munkaterületeihez adott hozzá, megmarad. Ez a művelet nem vonható vissza.",
+      "soleOwner": "A(z) „{{workspace}}” munkaterületnek vannak más tagjai, de nincs másik tulajdonosa. A felhasználó törlése előtt tedd valamelyiküket tulajdonossá, vagy távolítsd el őket.",
       "reason": "Indok",
       "reasonPlaceholder": "Miért történik ez a módosítás?",
       "reasonHint": "A hozzáférési naplóba kerül, és az érintett fiók látja.",
@@ -3729,6 +3734,7 @@
     "planIntro": "Ez változik ebben a munkaterületben:",
     "planFailed": "Nem sikerült betölteni, mi változna.",
     "planChanged": "Az előnézet óta valami megváltozott. Nézd át újra.",
+    "runnerUnavailable": "A bővítményfuttató nem érhető el. Győződj meg róla, hogy a bővítmények szolgáltatás fut, majd próbáld újra.",
     "privacy": "Ez a bővítmény csak adatokat ad ehhez a munkaterülethez. Semmi sem kerül elküldésre.",
     "history": "A tranzakciók megtartják a jelenlegi kategóriáikat.",
     "confirm": {

@@ -828,6 +828,7 @@
     "passkeyNeverUsed": "Jamais"
   },
   "dashboard": {
+    "uncategorized": "Non catégorisé",
     "title": "Tableau de bord",
     "greetingMorning": "Bonjour",
     "greetingAfternoon": "Bon après-midi",
@@ -2227,7 +2228,8 @@
       "split_in_future": "une division ne peut pas être datée dans le futur",
       "nothing_held_before_split": "aucune unité détenue avant la division",
       "too_large": "rendrait la position trop grande pour être enregistrée",
-      "holding_moved": "la position a été renommée ou a changé de portefeuille pendant l’import"
+      "holding_moved": "la position a été renommée, a changé de portefeuille ou a été archivée pendant l’import",
+      "ambiguous_holding": "ce portefeuille contient plusieurs positions saisies à la main pour ce titre ; enregistrez l’ordre sur la bonne"
     },
     "splitRatio": "{{old}} → {{new}}"
   },
@@ -2370,6 +2372,7 @@
     "sourcePurchase": "Achat",
     "valueAdded": "Valeur ajoutée",
     "valueDeleted": "Valeur supprimée",
+    "valueTooLarge": "{{field}} est trop élevé. Le maximum autorisé est {{max}}.",
     "sold": "Vendu",
     "synced": "Synchronisé",
     "syncedFrom": "Synchronisé depuis {{source}}",
@@ -2886,6 +2889,7 @@
     "downloadNow": "Download ZIP",
     "download": "Download",
     "secretNotice": "Backups intentionally exclude user auth data, passkeys, provider credentials, and bank tokens.",
+    "readOnlyNotice": "Cet espace de travail est en lecture seule pour vous : vous pouvez télécharger les sauvegardes, mais pas en créer, en planifier ni en restaurer.",
     "scheduleTitle": "Schedule and retention",
     "scheduleDescription": "Des processus vérifient chaque heure les planifications activées. Votre déploiement doit activer le stockage persistant des sauvegardes afin que les ZIP planifiés soient conservés durablement.",
     "scheduleLabel": "Schedule",
@@ -3024,7 +3028,8 @@
       "updated": "Utilisateur mis à jour",
       "deleted": "Utilisateur supprimé",
       "confirmDeleteTitle": "Supprimer l'utilisateur ?",
-      "confirmDeleteDesc": "Cela supprimera définitivement l'utilisateur {{email}} et toutes ses données. Cette action est irréversible.",
+      "confirmDeleteDesc": "Cela supprimera définitivement l'utilisateur {{email}} et les espaces de travail auxquels lui seul a accès. Ce qu'il a ajouté aux espaces de travail d'autres personnes est conservé. Cette action est irréversible.",
+      "soleOwner": "« {{workspace}} » a d'autres membres et aucun autre propriétaire. Nommez l'un d'eux propriétaire, ou retirez-les, avant de supprimer cet utilisateur.",
       "reason": "Motif",
       "reasonPlaceholder": "Pourquoi ce changement est-il fait ?",
       "reasonHint": "Consigné dans le journal d'accès et visible par le compte concerné.",
@@ -3744,6 +3749,7 @@
     "planIntro": "Voici ce qui change dans cet espace de travail :",
     "planFailed": "Impossible de charger ce que cela changerait.",
     "planChanged": "Quelque chose a changé depuis cet aperçu. Vérifiez-le à nouveau.",
+    "runnerUnavailable": "Le moteur d'exécution des plugins est inaccessible. Vérifiez que le service des plugins est en cours d'exécution et réessayez.",
     "privacy": "Ce plugin ajoute uniquement des données à cet espace de travail. Rien n'est envoyé ailleurs.",
     "history": "Les transactions gardent les catégories qu'elles ont déjà.",
     "confirm": {

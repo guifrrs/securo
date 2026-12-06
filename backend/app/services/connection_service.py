@@ -16,6 +16,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from app.core.app_clock import app_today
 from app.core.config import get_settings
+from app.core.money import as_stored_amount
 from app.models.asset import PROVIDER_VALUE_DATE_METADATA_KEY, Asset
 from app.models.asset_group import AssetGroup
 from app.models.asset_transaction import AssetTransaction
@@ -33,7 +34,7 @@ from app.models.collection import collection_asset_groups
 from app.models.credit_card_bill import CreditCardBill
 from app.models.payee import Payee, PayeeMapping
 from app.models.rule import Rule
-from app.models.transaction import USER_EDITED_KEY, Transaction
+from app.models.transaction import USER_EDITED_KEY, Transaction, with_statement_row
 from app.models.transaction_attachment import TransactionAttachment
 from app.models.transaction_split import TransactionSplit
 from app.models.transaction_category_line import TransactionCategoryLine
@@ -41,7 +42,15 @@ from app.models.user import User
 from app.plugins.contract import SYNCED_TEXT, column_amount
 from app.plugins.provider import is_plugin_provider
 from app.providers import get_provider
-from app.providers.enable_banking import SKIPPED_TRANSACTION_STATUSES, is_account_txn_id
+from app.providers.enable_banking import (
+    MAX_VALUE_DATE_LEAD,
+    SKIPPED_TRANSACTION_STATUSES,
+    booking_date,
+    dated_by_booking_only,
+    entry_date,
+    is_account_txn_id,
+    strip_sepa_prefix,
+)
 from app.providers.base import (
     AccountData,
     BankProvider,
@@ -61,6 +70,7 @@ from app.services.text_similarity import normalize_words, token_overlap
 from app.services.account_service import (
     LIABILITY_ACCOUNT_TYPES,
     _provider_to_internal_balance,
+    _recompute_effective_dates,
     keep_balance_as_manual,
     sync_opening_balance_for_connected_account,
 )
@@ -317,8 +327,13 @@ def _sync_assets_enabled(settings: Optional[dict]) -> bool:
     return (settings or {}).get("sync_assets", True) is not False
 
 
-def _account_balance(acc_data: AccountData, deducted: dict[str, Decimal]) -> Decimal:
-    """Balance to store for a synced account.
+def _account_balance(
+    acc_data: AccountData, account_type: str, deducted: dict[str, Decimal]
+) -> Decimal:
+    """Balance to store for a synced account stored as ``account_type``.
+
+    A row stored as another type than the card the provider read it as keeps
+    its own type, so it reads the balance a non-card account would.
 
     Some banks auto-apply idle cash to an investment and the provider reports
     that money both inside the account balance and as a holding (issue #843);
@@ -329,10 +344,13 @@ def _account_balance(acc_data: AccountData, deducted: dict[str, Decimal]) -> Dec
     keeps the full reported balance so the money is never dropped from net
     worth.
     """
+    balance = acc_data.balance
+    if account_type != "credit_card" and acc_data.non_card_balance is not None:
+        balance = acc_data.non_card_balance
     amount = deducted.get(acc_data.external_id)
     if not amount or acc_data.auto_invested_balance <= 0:
-        return acc_data.balance
-    return acc_data.balance - amount
+        return balance
+    return balance - amount
 
 
 def _new_account_balance(
@@ -342,7 +360,7 @@ def _new_account_balance(
     return _provider_to_internal_balance(
         provider,
         acc_data.type,
-        _account_balance(acc_data, deducted),
+        _account_balance(acc_data, acc_data.type, deducted),
         available_credit=acc_data.available_credit,
         credit_limit=acc_data.credit_limit if acc_data.type == "credit_card" else None,
     )
@@ -2035,6 +2053,7 @@ async def _run_first_import(
     """
     new_tx_ids: list[uuid.UUID] = []
     known_linked_card_numbers: dict[uuid.UUID, set[str]] = {}
+    unpublished_zero_cards: dict[uuid.UUID, Account] = {}
     for account, acc_data in accounts:
         bills_by_external_id = await _sync_credit_card_bills(
             session, user_id, account, provider, credentials
@@ -2207,6 +2226,11 @@ async def _run_first_import(
         # history that falls outside the provider's lookback window gets
         # absorbed into this synthetic transaction.
         await _drop_finance_charges_with_twins(session, account)
+        if _has_unpublished_zero_card_balance(connection.provider, account, acc_data):
+            account.balance = await _derive_unpublished_credit_card_balance(
+                session, account
+            )
+            unpublished_zero_cards[account.id] = account
         await sync_opening_balance_for_connected_account(session, account)
 
     await _set_aside_card_mirrors(
@@ -2222,6 +2246,14 @@ async def _run_first_import(
 
     # Detect transfer pairs among newly synced transactions
     await detect_transfer_pairs(session, workspace_id, candidate_ids=new_tx_ids)
+
+    # Re-evaluate unpublished zero-balance cards now that card mirrors are
+    # ignored and checking↔card payments carry transfer_pair_id (issue #1254).
+    for card in unpublished_zero_cards.values():
+        derived = await _derive_unpublished_credit_card_balance(session, card)
+        if derived != card.balance:
+            card.balance = derived
+            await sync_opening_balance_for_connected_account(session, card)
 
     # And settle what this money was promised against, once the rows exist.
     if new_tx_ids:
@@ -2465,6 +2497,17 @@ def _merge_sync_metadata(
         if transaction.effective_date.year <= 1970:
             transaction.effective_date = txn_data.date
     if transaction.source in LOCAL_IMPORT_SOURCES:
+        if transaction.import_id is not None and transaction.external_id:
+            # Adopted from its import: the FITID the provider's id replaces
+            # is kept, so importing the statement again finds this row.
+            transaction.raw_data = with_statement_row(
+                transaction.raw_data,
+                transaction.external_id,
+                transaction.date,
+                transaction.original_description or transaction.description,
+                transaction.import_id,
+                transaction.payee,
+            )
         transaction.import_id = None
         replace_external_id = True
     if txn_data.external_id and (replace_external_id or not transaction.external_id):
@@ -2869,30 +2912,21 @@ def _eb_exact_twin_in_batch(
     referenced copy of ALPHA in the same fetch landed as a new row.
     """
     held_text = held.original_description or held.description
+    # A row stored before the provider's date order changed keeps the date it
+    # was given then; its payload names the date its entry carries now.
+    held_dates = {held.date}
+    if isinstance(held.raw_data, dict):
+        held_dates.add(entry_date(held.raw_data))
     return any(
         other.external_id != txn_data.external_id
         and other.amount == held.amount
         and other.type == held.type
         and other.currency == held.currency
-        and other.date == held.date
+        and other.date in held_dates
         and other.status == held.status
         and token_overlap(held_text, other.description) >= 0.9
         for other in incoming_batch
     )
-
-
-def _eb_entry_date(raw: dict) -> Optional[date]:
-    """The date an Enable Banking payload gives its entry, read the way the
-    provider reads it: the transaction date, else the booking date, else the
-    value date."""
-    for key in ("transaction_date", "booking_date", "value_date"):
-        value = raw.get(key)
-        if isinstance(value, str):
-            try:
-                return date.fromisoformat(value[:10])
-            except ValueError:
-                continue
-    return None
 
 
 async def _find_settled_eb_hold(
@@ -2938,7 +2972,9 @@ async def _find_settled_eb_hold(
             Transaction.currency == txn_data.currency,
             Transaction.type == txn_data.type,
             Transaction.date >= txn_data.date - timedelta(days=_EB_HOLD_SETTLE_DAYS),
-            Transaction.date <= txn_data.date,
+            # A hold stored before the provider read the value date keeps the
+            # later booking date; its payload date is checked below.
+            Transaction.date <= txn_data.date + MAX_VALUE_DATE_LEAD,
             Transaction.external_id != txn_data.external_id,
         )
     )
@@ -2947,6 +2983,7 @@ async def _find_settled_eb_hold(
         for candidate in result.scalars()
         if candidate.external_id not in live_external_ids
         and isinstance(candidate.raw_data, dict)
+        and _eb_held_by(candidate, txn_data.date)
     ]
     holds = [candidate for candidate, held in gone if _eb_same_merchant(held, raw)]
     if holds:
@@ -2967,7 +3004,7 @@ async def _find_settled_eb_hold(
         blank_pairs = [
             (candidate, held)
             for candidate, held in blank_pairs
-            if _eb_entry_date(held) == purchase_date
+            if entry_date(held) == purchase_date
         ]
     else:
         # The entries of a fetch are matched one at a time, so an undated
@@ -2985,13 +3022,30 @@ async def _find_settled_eb_hold(
     return blank[0] if len(blank) == 1 else None
 
 
+def _eb_held_by(hold: Transaction, booked_on: date) -> bool:
+    """Whether `hold` was held on or before `booked_on`, within the window a
+    charge settles it in.
+
+    Its stored date decides, unless the row was stored before the provider's
+    date order changed and still carries a later date: then the date its
+    payload gives the entry now decides.
+    """
+    if hold.date <= booked_on:
+        return True
+    held_on = entry_date(hold.raw_data) if isinstance(hold.raw_data, dict) else None
+    return (
+        held_on is not None
+        and booked_on - timedelta(days=_EB_HOLD_SETTLE_DAYS) <= held_on <= booked_on
+    )
+
+
 def _eb_dated_charge_in_batch(
     held: dict, txn_data, incoming_batch: Sequence[TransactionData],
 ) -> bool:
     """Whether another entry of this fetch names `held`'s date in its
     reference, so it is the charge that settles this hold and not the
     undated one being matched now."""
-    held_date = _eb_entry_date(held)
+    held_date = entry_date(held)
     if held_date is None:
         return False
     for other in incoming_batch:
@@ -3039,6 +3093,27 @@ def _eb_purchase_date(raw: dict, booked_on: date) -> Optional[date]:
     return None
 
 
+def _eb_same_entry_day(stored: Transaction, txn_data) -> bool:
+    """Whether a stored Enable Banking row and an incoming entry fall on the
+    same day, though their dates differ.
+
+    A row stored before the provider read the value date keeps the later
+    booking date, while its payload gives the entry's date now. And one
+    payload of an entry can carry only the booking date while the other
+    also carries the earlier value date; both then name the same booking
+    date. That fallback holds only while one of them has no date of its own:
+    two purchases dated the 18th and the 19th can both book on the 20th.
+    """
+    stored_raw = stored.raw_data if isinstance(stored.raw_data, dict) else {}
+    if entry_date(stored_raw) == txn_data.date:
+        return True
+    incoming_raw = txn_data.raw_data if isinstance(txn_data.raw_data, dict) else {}
+    if not (dated_by_booking_only(stored_raw) or dated_by_booking_only(incoming_raw)):
+        return False
+    booked_on = booking_date(stored_raw)
+    return booked_on is not None and booked_on == booking_date(incoming_raw)
+
+
 async def _find_synced_duplicate(
     session: AsyncSession,
     account_id: uuid.UUID,
@@ -3046,6 +3121,8 @@ async def _find_synced_duplicate(
     incoming_external_ids: set[str],
     live_external_ids: Optional[set[str]] = None,
     incoming_batch: Sequence[TransactionData] = (),
+    *,
+    eb_payload_dates: bool = False,
 ) -> Optional[Transaction]:
     """Find an existing row that the incoming `txn_data` is a twin of.
 
@@ -3075,6 +3152,8 @@ async def _find_synced_duplicate(
     was cut short, as a partial set would make a hold the provider still
     lists look gone. ``incoming_batch`` is the fetch `txn_data` came from;
     it and ``live_external_ids`` let Path 4 match a reworded remittance text.
+    ``eb_payload_dates`` lets Path 2 read an Enable Banking row's date from
+    its payload; pass it only for an Enable Banking connection.
     """
     # Path 1: installment fingerprint. Highly specific, so we don't require a
     # description match on top.
@@ -3106,11 +3185,23 @@ async def _find_synced_duplicate(
     # day and amount. A light description-similarity check guards against
     # the residual false positive of two different merchants charging the
     # same amount the same day where one is pending and one is posted.
+    # A pending row stored before #1910 still carries ING's SEPA key prefix,
+    # which the booked entry no longer has; it is dropped for the comparison
+    # only, so the stored text stays as it is.
+    #
+    # On Enable Banking two payloads of one entry can be dated apart, by up to
+    # how far a value date may precede its booking date: see
+    # `_eb_same_entry_day`.
+    same_date = Transaction.date == txn_data.date
+    if eb_payload_dates:
+        same_date = Transaction.date.between(
+            txn_data.date - MAX_VALUE_DATE_LEAD, txn_data.date + MAX_VALUE_DATE_LEAD,
+        )
     result = await session.execute(
         select(Transaction).where(
             Transaction.account_id == account_id,
             Transaction.source == "sync",
-            Transaction.date == txn_data.date,
+            same_date,
             Transaction.amount == txn_data.amount,
             Transaction.type == txn_data.type,
             Transaction.status != txn_data.status,
@@ -3120,8 +3211,22 @@ async def _find_synced_duplicate(
     for candidate in result.scalars():
         if candidate.external_id and candidate.external_id.startswith("bill_charge:"):
             continue
+        # A pending row the provider still returns, cancelled ones included,
+        # is an entry of its own, so only one that left the feed is matched
+        # by its payload dates. A fetch cut short can't tell, so it is
+        # matched. A posted row stays posted, so a pending copy can still
+        # fold into it while the bank lists both.
+        if candidate.date != txn_data.date and not (
+            (
+                candidate.status != "pending"
+                or live_external_ids is None
+                or candidate.external_id not in live_external_ids
+            )
+            and _eb_same_entry_day(candidate, txn_data)
+        ):
+            continue
         if token_overlap(
-            candidate.original_description or candidate.description,
+            strip_sepa_prefix(candidate.original_description or candidate.description or ""),
             txn_data.description,
         ) >= 0.7:
             return candidate
@@ -3226,7 +3331,11 @@ async def _find_synced_duplicate(
             Transaction.raw_data.is_not(None),
             Transaction.date
             >= txn_data.date - timedelta(days=3 + _EB_HOLD_SETTLE_DAYS),
-            Transaction.date <= txn_data.date + timedelta(days=3),
+            # A row stored before the provider read the value date keeps the
+            # booking date, up to `MAX_VALUE_DATE_LEAD` after the date its
+            # payload gives; that payload date is checked below.
+            Transaction.date
+            <= txn_data.date + timedelta(days=3) + MAX_VALUE_DATE_LEAD,
             Transaction.amount == txn_data.amount,
             Transaction.type == txn_data.type,
             Transaction.external_id != txn_data.external_id,
@@ -3245,7 +3354,7 @@ async def _find_synced_duplicate(
                 continue
             if not isinstance(candidate.raw_data, dict):
                 continue
-            stored_date = _eb_entry_date(candidate.raw_data)
+            stored_date = entry_date(candidate.raw_data)
             if abs((candidate.date - txn_data.date).days) > 3 and (
                 stored_date is None or abs((stored_date - txn_data.date).days) > 3
             ):
@@ -4273,6 +4382,491 @@ async def _sync_credit_card_bills(
     return by_external_id
 
 
+#: Pluggy raw categories that identify a credit-card bill payment (debt
+#: repayment) rather than a merchant refund.
+_CARD_PAYMENT_RAW_CATEGORIES = frozenset({
+    "credit card payment",
+    "transfer",
+    "transfers",
+    "wire transfers",
+    "same person transfer",
+})
+
+#: Normalized token prefixes that mark a credit on a credit card as a
+#: refund/reversal rather than a bill payment. Checked before payment keywords
+#: so wording like "ESTORNO PAGAMENTO" stays a refund.
+_CARD_REFUND_PREFIXES = (
+    "estorn",
+    "refund",
+    "reembols",
+    "devoluc",
+    "devolv",
+    "chargeback",
+    "cashback",
+    "cancel",
+    "revers",
+)
+
+#: Normalized whole tokens that mark a credit on a credit card as a bill
+#: payment (Brazilian and English statement wording).
+_CARD_PAYMENT_WORDS = frozenset({
+    "pagamento",
+    "pagto",
+    "pgto",
+    "payment",
+    "autopay",
+})
+
+#: Lookback window used when estimating the prior closed cycle's balance on a
+#: card that has no synced CreditCardBill rows at all.
+_PRIOR_CYCLE_FALLBACK_DAYS = 35
+
+
+def _has_unpublished_zero_card_balance(
+    provider_name: str,
+    account: Account,
+    acc_data: AccountData,
+) -> bool:
+    """Whether a synced credit card's zero balance may be unpublished.
+
+    Santander Open Finance (and similar Pluggy connectors, issue #1254)
+    report ``balance: 0`` with null limit fields while still delivering closed
+    bills and open-cycle debits. Only Pluggy credit cards whose reported
+    balance is zero and unconfirmed trigger open-cycle derivation; non-zero
+    balances, confirmed-zero balances (``availableCreditLimit >= creditLimit``),
+    and all other providers stay untouched.
+    """
+    return (
+        provider_name == "pluggy"
+        and account.type == "credit_card"
+        and acc_data.balance == Decimal("0")
+        and acc_data.balance_published is not True
+    )
+
+
+def _bill_closing_date(
+    bill: CreditCardBill, statement_close_day: Optional[int]
+) -> Optional[date]:
+    """Statement closing date for a CreditCardBill, or None when unknown."""
+    raw = bill.raw_data if isinstance(bill.raw_data, dict) else None
+    if raw is not None:
+        for key in ("billClosingDate", "closingDate"):
+            value = raw.get(key)
+            if isinstance(value, str) and len(value) >= 10:
+                try:
+                    return date.fromisoformat(value[:10])
+                except ValueError:
+                    continue
+    if statement_close_day:
+        return _compute_bill_close_date(bill.due_date, statement_close_day)
+    return None
+
+
+def _tx_amount_in_account_currency(tx: Transaction, account_currency: str) -> Decimal:
+    """Transaction magnitude in its account's currency (ADR 0027).
+
+    Matches ``amount_in_account_currency`` in ``_query_filters.py``: an
+    unconverted foreign row contributes zero instead of being read 1:1.
+    """
+    if (tx.currency or "").upper() == (account_currency or "").upper():
+        return abs(Decimal(str(tx.amount)))
+    if tx.amount_account is not None:
+        return abs(Decimal(str(tx.amount_account)))
+    return Decimal("0")
+
+
+def _tx_words(tx: Transaction) -> set[str]:
+    return set(normalize_words(tx.original_description)) | set(
+        normalize_words(tx.description)
+    )
+
+
+def _is_card_refund_description(tx: Transaction) -> bool:
+    return any(word.startswith(_CARD_REFUND_PREFIXES) for word in _tx_words(tx))
+
+
+def _is_card_payment_credit(tx: Transaction, category: Optional[Category]) -> bool:
+    """Whether a credit-card ``credit`` row is a bill payment (not a refund).
+
+    Bill payments settle debt oldest-first (first any unpaid prior closed bill,
+    then the current open cycle). Refunds reduce the current open cycle
+    directly so a refund within the cycle cancels its charges even before the
+    previous bill is paid.
+    """
+    if tx.transfer_pair_id is not None:
+        return True
+    if category is not None and category.treat_as_transfer:
+        return True
+    words = _tx_words(tx)
+    if any(word.startswith(_CARD_REFUND_PREFIXES) for word in words):
+        return False
+    raw = tx.raw_data if isinstance(tx.raw_data, dict) else None
+    if raw is not None:
+        raw_cat = raw.get("category")
+        if isinstance(raw_cat, str):
+            raw_cat_lower = raw_cat.strip().lower()
+            if (
+                raw_cat_lower in _CARD_PAYMENT_RAW_CATEGORIES
+                or "credit card payment" in raw_cat_lower
+            ):
+                return True
+    if _CARD_PAYMENT_WORDS.intersection(words):
+        return True
+    if {"debito", "automatico"} <= words or {"deb", "aut"} <= words:
+        return True
+    return False
+
+
+def _compute_open_cycle_owed(
+    debits: Decimal,
+    debit_amounts: set[Decimal],
+    payment_credits: Decimal,
+    other_credits: list[tuple[Transaction, Decimal]],
+    prior_bill_owed: Decimal,
+    *,
+    include_unpaid_prior_bill: bool = False,
+) -> Decimal:
+    """Derive unpaid credit-card debt from debits, refunds, payments, and prior bill.
+
+    Payments apply oldest-first: they settle ``prior_bill_owed`` first, and only
+    payment amounts beyond ``prior_bill_owed`` (early payments / prepayments
+    before the closing date) reduce the current open cycle.
+
+    When ``include_unpaid_prior_bill`` is True (an observable latest closed bill
+    still has an unpaid balance, e.g. between closing and due date), the
+    remaining balance on ``prior_bill_owed`` is included alongside open-cycle
+    activity so real debt is not understated until the bill is paid. When False
+    (fallback paths without an observable closed bill), only open-cycle debt is
+    returned.
+    """
+    if debits <= 0 and not (include_unpaid_prior_bill and prior_bill_owed > 0):
+        return Decimal("0.00")
+
+    remaining_other = list(other_credits)
+    # Fallback when the previous bill's payment carries no payment keywords,
+    # transfer category, or paired checking leg: if payments identified so far
+    # have not yet covered the prior closed bill and exactly one posted,
+    # non-refund credit matches the prior bill to the cent (and does not match
+    # any open-cycle debit), treat it as settling that closed bill.
+    if prior_bill_owed > 0 and payment_credits < prior_bill_owed:
+        bill_payment_matches = [
+            idx
+            for idx, (tx, amt) in enumerate(remaining_other)
+            if tx.status == "posted"
+            and amt == prior_bill_owed
+            and amt not in debit_amounts
+            and not _is_card_refund_description(tx)
+        ]
+        if len(bill_payment_matches) == 1:
+            _tx, matched_amt = remaining_other.pop(bill_payment_matches[0])
+            payment_credits += matched_amt
+
+    refund_credits = sum((amt for _tx, amt in remaining_other), Decimal("0"))
+    if include_unpaid_prior_bill:
+        owed = max(
+            Decimal("0"),
+            prior_bill_owed + debits - payment_credits - refund_credits,
+        )
+    else:
+        excess_payment = max(Decimal("0"), payment_credits - prior_bill_owed)
+        owed = max(Decimal("0"), debits - refund_credits - excess_payment)
+    return owed.quantize(Decimal("0.01"))
+
+
+async def _derive_unpublished_credit_card_balance(
+    session: AsyncSession, account: Account
+) -> Decimal:
+    """Derive unpaid card debt for a Pluggy card whose provider balance is 0.
+
+    Combines any unpaid balance remaining on the latest closed bill (after
+    matched payments) with net open-cycle activity. Returns positive-for-debt
+    (Securo's liability convention), or ``0.00`` when nothing is owed (closed
+    bill settled and no open-cycle debt, bill paid in full before the closing
+    date, or in-cycle refunds cancelling the charges).
+    """
+    await session.flush()
+    today = app_today()
+
+    bills = list(
+        (
+            await session.execute(
+                select(CreditCardBill).where(CreditCardBill.account_id == account.id)
+            )
+        ).scalars().all()
+    )
+
+    closed_with_close: list[tuple[date, CreditCardBill]] = []
+    closed_without_close: list[CreditCardBill] = []
+    closed_bill_ids: set[uuid.UUID] = set()
+    open_bill_ids: set[uuid.UUID] = set()
+    for bill in bills:
+        close_date = _bill_closing_date(bill, account.statement_close_day)
+        if close_date is not None:
+            if close_date <= today:
+                closed_with_close.append((close_date, bill))
+                closed_bill_ids.add(bill.id)
+            else:
+                open_bill_ids.add(bill.id)
+        elif bill.due_date <= today:
+            closed_without_close.append(bill)
+            closed_bill_ids.add(bill.id)
+
+    latest_close_date: Optional[date] = None
+    latest_closed_bill: Optional[CreditCardBill] = None
+    if closed_with_close:
+        latest_close_date, latest_closed_bill = max(
+            closed_with_close, key=lambda pair: (pair[0], pair[1].due_date, str(pair[1].id))
+        )
+    elif closed_without_close:
+        latest_closed_bill = max(
+            closed_without_close, key=lambda b: (b.due_date, str(b.id))
+        )
+
+    base_tx_filters = [
+        Transaction.account_id == account.id,
+        Transaction.date <= today,
+        Transaction.source.notin_(("opening_balance", "recurring")),
+        Transaction.is_ignored.is_(False),
+        or_(
+            Transaction.category_id.is_(None),
+            Category.is_ignored.is_(False),
+        ),
+    ]
+
+    if latest_close_date is not None:
+        window_clause = (
+            or_(
+                Transaction.date >= latest_close_date,
+                Transaction.bill_id.in_(open_bill_ids),
+            )
+            if open_bill_ids
+            else (Transaction.date >= latest_close_date)
+        )
+        rows = (
+            await session.execute(
+                select(Transaction, Category)
+                .outerjoin(Category, Transaction.category_id == Category.id)
+                .where(*base_tx_filters, window_clause)
+                .order_by(Transaction.date.asc(), Transaction.id.asc())
+            )
+        ).all()
+
+        prior_bill_owed = Decimal("0")
+        if (
+            latest_closed_bill is not None
+            and (latest_closed_bill.currency or account.currency).upper()
+            == account.currency.upper()
+        ):
+            prior_bill_owed = Decimal(str(latest_closed_bill.total_amount))
+
+        debits = Decimal("0")
+        debit_amounts: set[Decimal] = set()
+        payment_credits = Decimal("0")
+        other_credits: list[tuple[Transaction, Decimal]] = []
+
+        for tx, cat in rows:
+            amt = _tx_amount_in_account_currency(tx, account.currency)
+            if amt <= 0:
+                continue
+            if tx.bill_id is not None and tx.bill_id in closed_bill_ids:
+                if (
+                    latest_closed_bill is not None
+                    and tx.bill_id == latest_closed_bill.id
+                    and tx.type == "credit"
+                    and (latest_closed_bill.currency or account.currency).upper()
+                    == account.currency.upper()
+                ):
+                    is_payment = _is_card_payment_credit(tx, cat) or (
+                        tx.date > latest_close_date
+                        and tx.status == "posted"
+                        and prior_bill_owed > 0
+                        and amt == prior_bill_owed
+                        and not _is_card_refund_description(tx)
+                    )
+                    if is_payment:
+                        if tx.date > latest_close_date:
+                            prior_bill_owed -= amt
+                        elif tx.date == latest_close_date and prior_bill_owed > 0:
+                            prior_bill_owed = max(Decimal("0"), prior_bill_owed - amt)
+                continue
+
+            if tx.type == "debit":
+                debits += amt
+                debit_amounts.add(amt)
+            elif tx.type == "credit":
+                if _is_card_payment_credit(tx, cat):
+                    payment_credits += amt
+                else:
+                    other_credits.append((tx, amt))
+
+        # Include what is still owed on the latest closed bill whenever the bill
+        # is not yet past due (closing-to-due window) or our synced transaction
+        # history reaches back to its due date so any payment would be visible.
+        # Dormant cards whose last bill predates the provider's transaction
+        # lookback stay excluded so old settled bills are not resurrected.
+        include_unpaid_prior_bill = False
+        if latest_closed_bill is not None and prior_bill_owed > 0:
+            if latest_closed_bill.due_date >= today or any(
+                tx.date <= latest_closed_bill.due_date for tx, _cat in rows
+            ):
+                include_unpaid_prior_bill = True
+            else:
+                include_unpaid_prior_bill = (
+                    await session.scalar(
+                        select(Transaction.id)
+                        .outerjoin(Category, Transaction.category_id == Category.id)
+                        .where(
+                            *base_tx_filters,
+                            Transaction.date <= latest_closed_bill.due_date,
+                        )
+                        .limit(1)
+                    )
+                    is not None
+                )
+
+        return _compute_open_cycle_owed(
+            debits,
+            debit_amounts,
+            payment_credits,
+            other_credits,
+            prior_bill_owed,
+            include_unpaid_prior_bill=include_unpaid_prior_bill,
+        )
+
+    # Fallback when no closed bill carries a closing date: anchor on unbilled
+    # pending debits so historical posted charges are never swept in.
+    unbilled_filter = (
+        [or_(Transaction.bill_id.is_(None), Transaction.bill_id.notin_(closed_bill_ids))]
+        if closed_bill_ids
+        else []
+    )
+    pending_debit_rows = (
+        await session.execute(
+            select(Transaction, Category)
+            .outerjoin(Category, Transaction.category_id == Category.id)
+            .where(
+                *base_tx_filters,
+                Transaction.type == "debit",
+                Transaction.status == "pending",
+                *unbilled_filter,
+            )
+        )
+    ).all()
+    if not pending_debit_rows:
+        return Decimal("0.00")
+
+    earliest_pending = min(tx.date for tx, _cat in pending_debit_rows)
+    debits = Decimal("0")
+    debit_amounts = set()
+    for tx, _cat in pending_debit_rows:
+        amt = _tx_amount_in_account_currency(tx, account.currency)
+        if amt > 0:
+            debits += amt
+            debit_amounts.add(amt)
+    if debits <= 0:
+        return Decimal("0.00")
+
+    credit_rows = (
+        await session.execute(
+            select(Transaction, Category)
+            .outerjoin(Category, Transaction.category_id == Category.id)
+            .where(
+                *base_tx_filters,
+                Transaction.type == "credit",
+                or_(Transaction.status == "pending", Transaction.date >= earliest_pending),
+                *unbilled_filter,
+            )
+        )
+    ).all()
+
+    payment_credits = Decimal("0")
+    other_credits = []
+    for tx, cat in credit_rows:
+        amt = _tx_amount_in_account_currency(tx, account.currency)
+        if amt <= 0:
+            continue
+        if _is_card_payment_credit(tx, cat):
+            payment_credits += amt
+        else:
+            other_credits.append((tx, amt))
+
+    prior_bill_owed = Decimal("0")
+    if (
+        latest_closed_bill is not None
+        and (latest_closed_bill.currency or account.currency).upper()
+        == account.currency.upper()
+    ):
+        prior_bill_owed = Decimal(str(latest_closed_bill.total_amount))
+        linked_credit_rows = (
+            await session.execute(
+                select(Transaction, Category)
+                .outerjoin(Category, Transaction.category_id == Category.id)
+                .where(
+                    *base_tx_filters,
+                    Transaction.bill_id == latest_closed_bill.id,
+                    Transaction.type == "credit",
+                    Transaction.date >= latest_closed_bill.due_date,
+                )
+            )
+        ).all()
+        for tx, cat in linked_credit_rows:
+            if _is_card_payment_credit(tx, cat) and prior_bill_owed > 0:
+                amt = _tx_amount_in_account_currency(tx, account.currency)
+                prior_bill_owed = max(Decimal("0"), prior_bill_owed - amt)
+    else:
+        prior_window_start = earliest_pending - timedelta(days=_PRIOR_CYCLE_FALLBACK_DAYS)
+        prior_rows = (
+            await session.execute(
+                select(Transaction, Category)
+                .outerjoin(Category, Transaction.category_id == Category.id)
+                .where(
+                    *base_tx_filters,
+                    Transaction.status == "posted",
+                    Transaction.date >= prior_window_start,
+                    Transaction.date < earliest_pending,
+                )
+            )
+        ).all()
+        prior_debits = Decimal("0")
+        prior_refunds = Decimal("0")
+        prior_payments = Decimal("0")
+        for tx, cat in prior_rows:
+            amt = _tx_amount_in_account_currency(tx, account.currency)
+            if amt <= 0:
+                continue
+            if tx.type == "debit":
+                prior_debits += amt
+            elif tx.type == "credit":
+                if _is_card_payment_credit(tx, cat):
+                    prior_payments += amt
+                else:
+                    prior_refunds += amt
+        if prior_debits > 0:
+            has_older_debits = (
+                await session.scalar(
+                    select(Transaction.id)
+                    .outerjoin(Category, Transaction.category_id == Category.id)
+                    .where(
+                        *base_tx_filters,
+                        Transaction.type == "debit",
+                        Transaction.date < prior_window_start,
+                    )
+                    .limit(1)
+                )
+                is not None
+            )
+            if has_older_debits:
+                prior_bill_owed = max(Decimal("0"), prior_debits - prior_refunds)
+            else:
+                prior_bill_owed = max(
+                    Decimal("0"), prior_debits - prior_refunds - prior_payments
+                )
+
+    return _compute_open_cycle_owed(
+        debits, debit_amounts, payment_credits, other_credits, prior_bill_owed
+    )
+
+
 # Outcome of a sync that completed without raising, reported to the caller
 # so the UI can tell "data read" from "the provider throttled us and nothing
 # was pulled" (issue #736). "refreshed" covers the normal path (the data may
@@ -4587,6 +5181,7 @@ async def sync_connection(
             session, connection, holdings, accounts_data
         )
         institution_cache: dict[str, Institution] = {}
+        unpublished_zero_cards: dict[uuid.UUID, Account] = {}
         for acc_data in accounts_data:
             institution = await _resolve_institution(
                 session, connection.id, institution_cache, acc_data
@@ -4659,7 +5254,7 @@ async def sync_connection(
                 account.balance = _provider_to_internal_balance(
                     connection.provider,
                     account.type,
-                    _account_balance(acc_data, auto_invested_deducted),
+                    _account_balance(acc_data, account.type, auto_invested_deducted),
                     available_credit=acc_data.available_credit,
                     # The limit the row will hold after this sync: a card that
                     # only reports its free credit needs it to state the debt
@@ -4698,10 +5293,21 @@ async def sync_connection(
                     # the higher source of truth than a fresh None.
                     if acc_data.credit_limit is not None:
                         account.credit_limit = acc_data.credit_limit
+                    cycle_days = (account.statement_close_day, account.payment_due_day)
                     if acc_data.statement_close_day is not None:
                         account.statement_close_day = acc_data.statement_close_day
                     if acc_data.payment_due_day is not None:
                         account.payment_due_day = acc_data.payment_due_day
+                    # New cycle days move the rows no bill is linked to onto
+                    # other bills, as when the user edits them; a stale
+                    # effective_date would keep such a row on its old bill
+                    # while the new cycle also counts it (internal QA task 801).
+                    if (
+                        account.type == "credit_card"
+                        and (account.statement_close_day, account.payment_due_day)
+                        != cycle_days
+                    ):
+                        await _recompute_effective_dates(session, account)
                     if acc_data.minimum_payment is not None:
                         account.minimum_payment = acc_data.minimum_payment
                     if acc_data.card_brand is not None:
@@ -4727,7 +5333,7 @@ async def sync_connection(
                     balance=_provider_to_internal_balance(
                         connection.provider,
                         acc_data.type,
-                        _account_balance(acc_data, auto_invested_deducted),
+                        _account_balance(acc_data, acc_data.type, auto_invested_deducted),
                         available_credit=acc_data.available_credit,
                         credit_limit=acc_data.credit_limit if is_cc else None,
                     ),
@@ -4790,6 +5396,11 @@ async def sync_connection(
                     connection_id,
                     acc_data.external_id,
                 )
+                if _has_unpublished_zero_card_balance(connection.provider, account, acc_data):
+                    account.balance = await _derive_unpublished_credit_card_balance(
+                        session, account
+                    )
+                    unpublished_zero_cards[account.id] = account
                 await sync_opening_balance_for_connected_account(session, account)
                 continue
             transactions_fetched += 1
@@ -4917,6 +5528,7 @@ async def sync_connection(
                     incoming_txn_external_ids,
                     live_external_ids=hold_live_ids,
                     incoming_batch=transactions_data,
+                    eb_payload_dates=connection.provider == "enable_banking",
                 )
                 if synced_dup:
                     settles = synced_dup.status == "pending" and txn_data.status == "posted"
@@ -5108,8 +5720,12 @@ async def sync_connection(
                     # charged currency.
                     currency_changed = placeholder.currency != incoming_currency
                     placeholder.currency = incoming_currency
+                    amount_changed = (
+                        as_stored_amount(Decimal(str(placeholder.amount)))
+                        != as_stored_amount(Decimal(str(txn_data.amount)))
+                    )
                     if (
-                        placeholder.amount != txn_data.amount
+                        amount_changed
                         or converted is not None
                         or txn_data.amount_in_account_currency is not None
                         or currency_changed
@@ -5120,6 +5736,12 @@ async def sync_connection(
                         # the bill expected.
                         expected_amount = placeholder.amount
                         placeholder.amount = txn_data.amount
+                        # A conversion typed for the placeholder's expected
+                        # charge no longer holds once the synced charge
+                        # replaces the amount, currency, or bank conversion
+                        # (ADR 0031, #1796).
+                        placeholder.amount_primary_typed = None
+                        placeholder.amount_primary_typed_currency = None
                         if currency_changed:
                             # The stamp on the row was made from the bill's
                             # currency. Keeping it through a rate lookup that
@@ -5277,6 +5899,11 @@ async def sync_connection(
             # Reconcile the opening balance after any new transactions land so
             # SUM(all txs) keeps matching account.balance from the provider.
             await _drop_finance_charges_with_twins(session, account)
+            if _has_unpublished_zero_card_balance(connection.provider, account, acc_data):
+                account.balance = await _derive_unpublished_credit_card_balance(
+                    session, account
+                )
+                unpublished_zero_cards[account.id] = account
             await sync_opening_balance_for_connected_account(session, account)
 
         # Every run, new rows or not: a purchase an earlier run could not
@@ -5340,15 +5967,29 @@ async def sync_connection(
             skip_account_ids=incomplete_fetch_account_ids | throttled_account_ids,
         )
 
+        # Re-evaluate unpublished zero-balance cards now that card mirrors are
+        # ignored, transfer pairs are linked, and phantom duplicates are
+        # removed (issue #1254), reconciling each affected account once.
+        reconciled_ids: set[uuid.UUID] = set()
+        if unpublished_zero_cards:
+            await session.flush()
+            for card in unpublished_zero_cards.values():
+                derived = await _derive_unpublished_credit_card_balance(session, card)
+                if derived != card.balance or card.id in touched_account_ids:
+                    card.balance = derived
+                    await sync_opening_balance_for_connected_account(session, card)
+                    reconciled_ids.add(card.id)
+
         # The opening balances above were reconciled with the phantoms still
         # counted. Reconcile the open accounts that lost one again, so the
         # removed amount does not stay behind in their synthetic opening
         # transaction. Closed accounts stay out, as in the account loop.
-        if touched_account_ids:
+        remaining_touched = touched_account_ids - reconciled_ids
+        if remaining_touched:
             await session.flush()
             touched_accounts = await session.execute(
                 select(Account).where(
-                    Account.id.in_(touched_account_ids),
+                    Account.id.in_(remaining_touched),
                     Account.is_closed == False,
                 )
             )

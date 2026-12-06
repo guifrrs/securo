@@ -834,6 +834,7 @@
     "passkeyNeverUsed": "Nigdy"
   },
   "dashboard": {
+    "uncategorized": "Nieskategoryzowane",
     "title": "Pulpit",
     "greetingMorning": "Dzień dobry",
     "greetingAfternoon": "Dzień dobry",
@@ -2322,7 +2323,8 @@
       "split_in_future": "podział nie może mieć daty z przyszłości",
       "nothing_held_before_split": "brak jednostek przed podziałem",
       "too_large": "pozycja byłaby zbyt duża, aby ją zapisać",
-      "holding_moved": "pozycja została zmieniona lub przeniesiona do innego portfela w trakcie importu"
+      "holding_moved": "pozycja została zmieniona, przeniesiona do innego portfela lub zarchiwizowana w trakcie importu",
+      "ambiguous_holding": "ten portfel ma więcej niż jedną ręcznie prowadzoną pozycję tego tickera; zapisz zlecenie we właściwej"
     },
     "splitRatio": "{{old}} → {{new}}"
   },
@@ -2468,6 +2470,7 @@
     "sourcePurchase": "Zakup",
     "valueAdded": "Dodano wartość",
     "valueDeleted": "Usunięto wartość",
+    "valueTooLarge": "{{field}}: wartość jest za duża. Maksimum to {{max}}.",
     "sold": "Sprzedane",
     "synced": "Zsynchronizowane",
     "syncedFrom": "Zsynchronizowane z {{source}}",
@@ -3068,6 +3071,7 @@
     "retentionCount": "Keep latest",
     "nextRun": "Next run",
     "secretNotice": "Backups intentionally exclude user auth data, passkeys, provider credentials, and bank tokens.",
+    "readOnlyNotice": "Ten obszar roboczy jest dla Ciebie tylko do odczytu: możesz pobierać kopie zapasowe, ale nie możesz ich tworzyć, planować ani przywracać.",
     "scheduleLabel": "Schedule",
     "restoreError": "Could not restore backup",
     "scheduleDescription": "Co godzinę procesy robocze sprawdzają włączone harmonogramy. Aby zaplanowane pliki ZIP były trwale przechowywane, wdrożenie musi mieć włączoną trwałą przestrzeń na kopie zapasowe.",
@@ -3143,7 +3147,8 @@
       "updated": "Zaktualizowano użytkownika",
       "deleted": "Usunięto użytkownika",
       "confirmDeleteTitle": "Usunąć użytkownika?",
-      "confirmDeleteDesc": "Spowoduje to trwałe usunięcie użytkownika {{email}} oraz wszystkich jego danych. Tej operacji nie można cofnąć.",
+      "confirmDeleteDesc": "Spowoduje to trwałe usunięcie użytkownika {{email}} oraz obszarów roboczych, do których tylko on ma dostęp. To, co dodał do obszarów roboczych innych osób, zostanie zachowane. Tej operacji nie można cofnąć.",
+      "soleOwner": "„{{workspace}}” ma innych członków i żadnego innego właściciela. Zanim usuniesz tego użytkownika, ustaw jednego z nich jako właściciela lub usuń ich.",
       "reason": "Powód",
       "reasonPlaceholder": "Dlaczego wprowadzasz tę zmianę?",
       "reasonHint": "Zapisywane w dzienniku dostępu i widoczne dla danego konta.",
@@ -3873,6 +3878,7 @@
     "planIntro": "Oto co zmieni się w tym obszarze roboczym:",
     "planFailed": "Nie udało się wczytać, co by się zmieniło.",
     "planChanged": "Coś się zmieniło od tego podglądu. Sprawdź go ponownie.",
+    "runnerUnavailable": "Nie można połączyć się ze środowiskiem uruchomieniowym wtyczek. Upewnij się, że usługa wtyczek działa, i spróbuj ponownie.",
     "privacy": "Ta wtyczka tylko dodaje dane do tego obszaru roboczego. Nic nie jest nigdzie wysyłane.",
     "history": "Transakcje zachowują swoje obecne kategorie.",
     "confirm": {

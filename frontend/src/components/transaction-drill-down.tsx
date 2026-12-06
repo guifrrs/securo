@@ -8,6 +8,8 @@ import { CategoryIcon } from '@/components/category-icon'
 import { TransactionCategoryIcon } from '@/components/category-lines-display'
 import { isSplitByCategory } from '@/lib/category-lines'
 import { ProjectedTransactionBadge } from '@/components/projected-transaction-badge'
+import { ReportingDateBadge } from '@/components/reporting-date-badge'
+import { listDate } from '@/lib/list-date'
 import { sumDrillDownTotals } from '@/lib/drill-down-totals'
 import { hasOpenDialog, isInsideOverlayLayer } from '@/lib/overlay-layers'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -185,9 +187,19 @@ export function TransactionDrillDown({
       // Keep the category-matched part and its converted amount authoritative;
       // otherwise apply the viewer's group share for unfiltered Budgets.
       const isPart = tx.matched_amount != null
-      const matchedLine = isPart
-        ? tx.category_lines?.find((line) => line.category_id === filter?.category_id)
-        : undefined
+      // The lines behind the listed part: those a category filter matched,
+      // or, in the Income and Expenses drill-downs (no category filter), the
+      // lines left after transfer-like and ignored categories, as the cards
+      // count them. The row names their category when there is only one.
+      const lines = tx.category_lines ?? []
+      const listedLines = !isPart
+        ? []
+        : filter?.category_id
+          ? lines.filter((line) => line.category_id === filter.category_id)
+          : filter?.category_ids
+            ? lines.filter((line) => filter.category_ids!.includes(line.category_id))
+            : lines.filter((line) => !line.category?.treat_as_transfer && !line.category?.is_ignored)
+      const matchedLine = new Set(listedLines.map((line) => line.category_id)).size === 1 ? listedLines[0] : undefined
       const parentAmount = Number(tx.amount)
       const parentPrimary = tx.amount_primary != null ? Number(tx.amount_primary) : null
       // Budgets (useViewerShare): the viewer's group share as the API tags it.
@@ -229,7 +241,7 @@ export function TransactionDrillDown({
       items.push({
         key: tx.id,
         description: tx.description,
-        date: tx.date,
+        date: listDate(tx),
         type: tx.type as 'debit' | 'credit',
         amount,
         amountPrimary,
@@ -264,8 +276,9 @@ export function TransactionDrillDown({
       )
         continue
       if (filter?.uncategorized && (pt.category_id != null || parts.length)) continue
-      if (filter?.from && pt.date < filter.from) continue
-      if (filter?.to && pt.date > filter.to) continue
+      const ptDate = pt.reporting_date ?? pt.date
+      if (filter?.from && ptDate < filter.from) continue
+      if (filter?.to && ptDate > filter.to) continue
       if (!filter?.category_id && parts.length) {
         // Income and expense views count only the parts that are income or
         // expense, as the projected totals do.
@@ -276,7 +289,7 @@ export function TransactionDrillDown({
         items.push({
           key: `proj-${pt.recurring_id}-${pt.date}`,
           description: pt.description,
-          date: pt.date,
+          date: ptDate,
           type: pt.type,
           amount: share,
           amountPrimary: pt.amount_primary != null ? pt.amount_primary * ratio : null,
@@ -298,7 +311,7 @@ export function TransactionDrillDown({
         items.push({
           key: `proj-${pt.recurring_id}-${pt.date}`,
           description: pt.description,
-          date: pt.date,
+          date: ptDate,
           type: pt.type,
           amount: share,
           amountPrimary: pt.amount_primary != null ? pt.amount_primary * ratio : null,
@@ -318,7 +331,7 @@ export function TransactionDrillDown({
       items.push({
         key: `proj-${pt.recurring_id}-${pt.date}`,
         description: pt.description,
-        date: pt.date,
+        date: ptDate,
         type: pt.type,
         amount: pt.amount,
         amountPrimary: pt.amount_primary ?? null,
@@ -482,7 +495,9 @@ export function TransactionDrillDown({
                       }
                     }}
                   >
-                    {item.transaction && isSplitByCategory(item.transaction) && item.partOf == null ? (
+                    {/* A split row shows its category when the listed part
+                      sits in one, and the split icon when it spans several. */}
+                    {item.transaction && isSplitByCategory(item.transaction) && !item.categoryName ? (
                       <TransactionCategoryIcon tx={item.transaction} size="lg" />
                     ) : (
                       <CategoryIcon icon={item.categoryIcon} color={item.categoryColor} size="lg" />
@@ -516,6 +531,7 @@ export function TransactionDrillDown({
                             value: mask(formatCurrency(item.partOf, item.currency ?? userCurrency, locale)),
                           })}`}
                       </p>
+                      {item.transaction && <ReportingDateBadge tx={item.transaction} locale={dateLocale} />}
                       {quickTx && quickCategorize && (
                         // Picking here must not also open the row's dialog.
                         <div

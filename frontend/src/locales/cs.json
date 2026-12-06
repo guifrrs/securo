@@ -850,6 +850,7 @@
     "passkeyNeverUsed": "Nikdy"
   },
   "dashboard": {
+    "uncategorized": "Bez kategorie",
     "title": "Přehled",
     "greetingMorning": "Dobré ráno",
     "greetingAfternoon": "Dobré odpoledne",
@@ -2365,7 +2366,8 @@
       "split_in_future": "split nemůže mít budoucí datum",
       "nothing_held_before_split": "před splitem nejsou drženy žádné kusy",
       "too_large": "pozice by byla příliš velká na uložení",
-      "holding_moved": "pozice byla během importu přejmenována nebo přesunuta do jiné peněženky"
+      "holding_moved": "pozice byla během importu přejmenována, přesunuta do jiné peněženky nebo archivována",
+      "ambiguous_holding": "tato peněženka má více ručně vedených pozic tohoto tickeru; zapište pokyn do té správné"
     },
     "splitRatio": "{{old}} → {{new}}"
   },
@@ -2513,6 +2515,7 @@
     "sourcePurchase": "Nákup",
     "valueAdded": "Hodnota přidána",
     "valueDeleted": "Hodnota smazána",
+    "valueTooLarge": "{{field}}: hodnota je příliš vysoká. Maximum je {{max}}.",
     "sold": "Prodáno",
     "synced": "Synchronizováno",
     "syncedFrom": "Synchronizováno z {{source}}",
@@ -3116,6 +3119,7 @@
     "retentionCount": "Počet uchovávaných záloh",
     "nextRun": "Příští spuštění",
     "secretNotice": "Zálohy záměrně neobsahují údaje pro ověření uživatelů, přístupové klíče, přihlašovací údaje poskytovatelů ani bankovní tokeny.",
+    "readOnlyNotice": "Tento pracovní prostor je pro vás jen pro čtení: zálohy můžete stáhnout, ale ne vytvářet, plánovat ani obnovovat.",
     "scheduleLabel": "Plán",
     "restoreError": "Zálohu se nepodařilo obnovit",
     "scheduleDescription": "Procesy na pozadí každou hodinu kontrolují povolené plány. Aby byly naplánované soubory ZIP trvale uložené, musí být v nasazení povoleno trvalé úložiště záloh.",
@@ -3191,7 +3195,8 @@
       "updated": "Uživatel aktualizován",
       "deleted": "Uživatel smazán",
       "confirmDeleteTitle": "Smazat uživatele?",
-      "confirmDeleteDesc": "Uživatel {{email}} a všechna jeho data budou trvale smazána. Tuto akci nelze vrátit zpět.",
+      "confirmDeleteDesc": "Uživatel {{email}} a pracovní prostory, ke kterým má přístup jen on, budou trvale smazány. To, co přidal do pracovních prostorů jiných lidí, zůstane zachováno. Tuto akci nelze vrátit zpět.",
+      "soleOwner": "„{{workspace}}“ má další členy a žádného dalšího vlastníka. Než tohoto uživatele smažete, udělejte z jednoho z nich vlastníka, nebo je odeberte.",
       "reason": "Důvod",
       "reasonPlaceholder": "Proč se tato změna provádí?",
       "reasonHint": "Zaznamená se do protokolu přístupů a zobrazí se dotčenému účtu.",
@@ -3923,6 +3928,7 @@
     "planIntro": "Toto se v tomto pracovním prostoru změní:",
     "planFailed": "Nepodařilo se načíst, co by se změnilo.",
     "planChanged": "Od tohoto náhledu se něco změnilo. Zkontrolujte ho znovu.",
+    "runnerUnavailable": "Spouštěč pluginů není dostupný. Ujistěte se, že služba pluginů běží, a zkuste to znovu.",
     "privacy": "Tento plugin pouze přidává data do tohoto pracovního prostoru. Nic se nikam neodesílá.",
     "history": "Transakce si ponechají své současné kategorie.",
     "confirm": {

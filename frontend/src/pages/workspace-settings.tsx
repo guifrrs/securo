@@ -81,7 +81,11 @@ export default function WorkspaceSettingsPage() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const localeForFormat = useDateLocale()
-  const { current, canManage, workspaces: allWorkspaces, refresh, switchWorkspace } = useWorkspace()
+  const { current, canManage, canWrite, workspaces: allWorkspaces, refresh, switchWorkspace } = useWorkspace()
+  // Editing the details and inviting are refused while the workspace can't be
+  // written. Member removal, role changes and archiving stay, as the server
+  // allows them.
+  const canEdit = canManage && canWrite
   const { pluginsEnabled, documentAiEnabled } = useFeatureFlags()
   const { user: currentUser, updateUser } = useAuth()
   const queryClient = useQueryClient()
@@ -351,7 +355,7 @@ export default function WorkspaceSettingsPage() {
       <section className="space-y-4 rounded-xl border bg-card p-6">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-semibold">{t('workspace.details')}</h2>
-          {canManage && (
+          {canEdit && (
             <Button
               onClick={() => updateMutation.mutate()}
               disabled={updateMutation.isPending}
@@ -368,7 +372,7 @@ export default function WorkspaceSettingsPage() {
               input (not the label) so the label sits over the name
               field only. */}
           <div className="flex items-end gap-2">
-            {canManage ? (
+            {canEdit ? (
               <>
                 <div className="space-y-1.5">
                   <Label className="text-[13px]">{t('workspace.icon', 'Icon')}</Label>
@@ -414,7 +418,7 @@ export default function WorkspaceSettingsPage() {
                 id="ws-name"
                 value={editName}
                 onChange={(e) => setEditName(e.target.value)}
-                disabled={!canManage}
+                disabled={!canEdit}
                 maxLength={100}
                 className="h-10 rounded-lg w-full"
               />
@@ -427,7 +431,7 @@ export default function WorkspaceSettingsPage() {
               <Label htmlFor="ws-currency" className="text-[13px]">
                 {t('workspace.defaultCurrency')}
               </Label>
-              <Select value={editCurrency} onValueChange={setEditCurrency} disabled={!canManage}>
+              <Select value={editCurrency} onValueChange={setEditCurrency} disabled={!canEdit}>
                 <SelectTrigger id="ws-currency" className="h-10 rounded-lg w-full">
                   <SelectValue />
                 </SelectTrigger>
@@ -450,7 +454,7 @@ export default function WorkspaceSettingsPage() {
               <Select
                 value={editLocale || '__none__'}
                 onValueChange={(v) => setEditLocale(v === '__none__' ? '' : v)}
-                disabled={!canManage}
+                disabled={!canEdit}
               >
                 <SelectTrigger id="ws-locale" className="h-10 rounded-lg w-full">
                   <SelectValue />
@@ -472,7 +476,7 @@ export default function WorkspaceSettingsPage() {
               <Select
                 value={editJurisdiction || '__none__'}
                 onValueChange={(v) => setEditJurisdiction(v === '__none__' ? '' : v)}
-                disabled={!canManage}
+                disabled={!canEdit}
               >
                 <SelectTrigger id="ws-jurisdiction" className="h-10 rounded-lg w-full">
                   <SelectValue />
@@ -505,7 +509,7 @@ export default function WorkspaceSettingsPage() {
                 onChange={setEditTimezone}
                 options={timezoneOptions?.available ?? (editTimezone ? [editTimezone] : [])}
                 emptyOption={t('workspace.timezoneDefault', { zone: timezoneOptions?.default ?? 'UTC' })}
-                disabled={!canManage}
+                disabled={!canEdit}
               />
               <p className="text-[11px] text-muted-foreground leading-relaxed">{t('workspace.timezoneHint')}</p>
             </div>
@@ -515,7 +519,7 @@ export default function WorkspaceSettingsPage() {
 
       {/* Members card */}
       <section className="space-y-4 rounded-xl border bg-card p-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Users className="h-4 w-4 text-muted-foreground" />
             <h2 className="text-base font-semibold">{t('workspace.members')}</h2>
@@ -523,7 +527,7 @@ export default function WorkspaceSettingsPage() {
               {members.length}
             </Badge>
           </div>
-          {canManage && (
+          {canEdit && (
             <Button onClick={() => setInviteOpen(true)} size="sm" className="rounded-lg">
               <Plus className="me-2 h-4 w-4" />
               {t('workspace.addMember')}
@@ -535,59 +539,72 @@ export default function WorkspaceSettingsPage() {
           <Skeleton className="h-16 w-full" />
         ) : members.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            {t('workspace.noMembers')} {canManage && t('workspace.noMembersHint')}
+            {t('workspace.noMembers')} {canEdit && t('workspace.noMembersHint')}
           </p>
         ) : (
           <ul className="divide-y rounded-lg border">
             {members.map((m) => {
               const isMe = m.user_id === currentUser?.id
               return (
-                <li key={m.id} className="py-3 px-4 flex items-center gap-3 hover:bg-muted/30 transition-colors">
-                  <Avatar className="h-9 w-9">
+                // On a phone the role select and the remove button take a
+                // line of their own, so the name and email keep the width
+                // they need to stay readable (they wrap there instead of
+                // being cut). From `sm` up it is one row, as before.
+                <li
+                  key={m.id}
+                  data-testid="workspace-member"
+                  className="py-3 px-4 flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2 hover:bg-muted/30 transition-colors"
+                >
+                  <Avatar className="h-9 w-9 shrink-0">
                     <AvatarFallback className="bg-primary/15 text-primary text-xs font-semibold">
                       {(m.display_name || m.email).slice(0, 2).toUpperCase()}
                     </AvatarFallback>
                   </Avatar>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium truncate">
+                    <p className="text-sm font-medium break-all sm:truncate">
                       {m.display_name || m.email}
                       {isMe && <span className="ms-2 text-xs text-muted-foreground">({t('workspace.you')})</span>}
                     </p>
-                    {m.display_name && <p className="text-xs text-muted-foreground truncate">{m.email}</p>}
+                    {m.display_name && <p className="text-xs text-muted-foreground break-all sm:truncate">{m.email}</p>}
                   </div>
-                  {canManage && !isMe ? (
-                    <select
-                      value={m.role}
-                      onChange={(e) =>
-                        roleChangeMutation.mutate({
-                          member: m,
-                          role: e.target.value as WorkspaceRole,
-                        })
-                      }
-                      className="h-9 w-32 rounded-lg border border-input bg-card px-2 text-sm"
-                    >
-                      {(['owner', 'editor', 'viewer'] as WorkspaceRole[]).map((r) => (
-                        <option key={r} value={r}>
-                          {labelForRole(r, t)}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <Badge variant="secondary" className="text-[11px]">
-                      {labelForRole(m.role, t)}
-                    </Badge>
-                  )}
-                  {canManage && !isMe && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => setRemoveTarget(m)}
-                      title={t('workspace.remove')}
-                      className="rounded-lg"
-                    >
-                      <Trash2 className="h-4 w-4 text-destructive" />
-                    </Button>
-                  )}
+                  <div
+                    data-testid="workspace-member-actions"
+                    className="flex w-full sm:w-auto shrink-0 items-center justify-end gap-3"
+                  >
+                    {canManage && !isMe ? (
+                      <select
+                        value={m.role}
+                        onChange={(e) =>
+                          roleChangeMutation.mutate({
+                            member: m,
+                            role: e.target.value as WorkspaceRole,
+                          })
+                        }
+                        className="h-9 w-32 rounded-lg border border-input bg-card px-2 text-sm"
+                      >
+                        {(['owner', 'editor', 'viewer'] as WorkspaceRole[]).map((r) => (
+                          <option key={r} value={r}>
+                            {labelForRole(r, t)}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <Badge variant="secondary" className="text-[11px]">
+                        {labelForRole(m.role, t)}
+                      </Badge>
+                    )}
+                    {canManage && !isMe && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => setRemoveTarget(m)}
+                        title={t('workspace.remove')}
+                        className="rounded-lg"
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    )}
+                  </div>
                 </li>
               )
             })}
