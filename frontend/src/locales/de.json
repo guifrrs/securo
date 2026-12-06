@@ -1673,7 +1673,12 @@
     "trackingWallet": "Portfolio",
     "wallet": "Portfolio",
     "selectWallet": "Portfolio auswählen",
-    "walletHint": "Verfolge dieses Ziel mit dem Gesamtwert aller Vermögenswerte im ausgewählten Portfolio."
+    "walletHint": "Verfolge dieses Ziel mit dem Gesamtwert aller Vermögenswerte im ausgewählten Portfolio.",
+    "saveFailed": "Das Ziel konnte nicht gespeichert werden. Versuchen Sie es erneut.",
+    "notFound": "Dieses Ziel existiert nicht mehr.",
+    "linkedAccountNotFound": "Das verknüpfte Konto wurde nicht gefunden.",
+    "linkedAssetNotFound": "Der verknüpfte Vermögenswert wurde nicht gefunden.",
+    "linkedWalletNotFound": "Das verknüpfte Depot wurde nicht gefunden."
   },
   "recurring": {
     "makeFromTransaction": "Neue wiederkehrende Buchung aus dieser Buchung",
@@ -1884,7 +1889,9 @@
       "rules": "Regeln",
       "queue": "Wartet auf Sie",
       "history": "Verlauf"
-    }
+    },
+    "activeHint": "Regel aktiv. Klicken zum Deaktivieren",
+    "inactiveHint": "Regel inaktiv. Klicken zum Aktivieren"
   },
   "categories": {
     "title": "Kategorien",
@@ -2537,7 +2544,20 @@
       "page": "Seite {{page}} von {{pages}}",
       "previousPage": "Vorherige Seite",
       "nextPage": "Nächste Seite"
-    }
+    },
+    "rangeHint30d": "Letzte 30 Tage",
+    "rangeHintLast3m": "Letzte 3 Monate",
+    "rangeHintLast6m": "Letzte 6 Monate",
+    "rangeHintLast12m": "Letzte 12 Monate",
+    "rangeHintLast24m": "Letzte 24 Monate",
+    "rangeHintYtd": "Seit Jahresbeginn",
+    "rangeHintNext3m": "Nächste 3 Monate",
+    "rangeHintNext6m": "Nächste 6 Monate",
+    "rangeHintNext12m": "Nächste 12 Monate",
+    "intervalHintDaily": "Täglich",
+    "intervalHintWeekly": "Wöchentlich",
+    "intervalHintMonthly": "Monatlich",
+    "intervalHintYearly": "Jährlich"
   },
   "payees": {
     "noPayeeFound": "Kein Zahlungsempfänger gefunden.",

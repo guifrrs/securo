@@ -1672,7 +1672,12 @@
     "trackingWallet": "Tárca",
     "wallet": "Tárca",
     "selectWallet": "Válassz tárcát",
-    "walletHint": "A cél követése a kiválasztott tárcában lévő összes eszköz együttes értéke alapján."
+    "walletHint": "A cél követése a kiválasztott tárcában lévő összes eszköz együttes értéke alapján.",
+    "saveFailed": "A célt nem sikerült menteni. Próbálja újra.",
+    "notFound": "Ez a cél már nem létezik.",
+    "linkedAccountNotFound": "A kapcsolt számla nem található.",
+    "linkedAssetNotFound": "A kapcsolt eszköz nem található.",
+    "linkedWalletNotFound": "A kapcsolt tárca nem található."
   },
   "recurring": {
     "makeFromTransaction": "Új ismétlődő tranzakció ebből a tranzakcióból",
@@ -1883,7 +1888,9 @@
       "rules": "Szabályok",
       "queue": "Rád vár",
       "history": "Előzmények"
-    }
+    },
+    "activeHint": "A szabály aktív. Kattints a kikapcsoláshoz",
+    "inactiveHint": "A szabály inaktív. Kattints a bekapcsoláshoz"
   },
   "categories": {
     "title": "Kategóriák",
@@ -2536,7 +2543,20 @@
       "page": "{{page}}. oldal / {{pages}}",
       "previousPage": "Előző oldal",
       "nextPage": "Következő oldal"
-    }
+    },
+    "rangeHint30d": "Elmúlt 30 nap",
+    "rangeHintLast3m": "Elmúlt 3 hónap",
+    "rangeHintLast6m": "Elmúlt 6 hónap",
+    "rangeHintLast12m": "Elmúlt 12 hónap",
+    "rangeHintLast24m": "Elmúlt 24 hónap",
+    "rangeHintYtd": "Év elejétől",
+    "rangeHintNext3m": "Következő 3 hónap",
+    "rangeHintNext6m": "Következő 6 hónap",
+    "rangeHintNext12m": "Következő 12 hónap",
+    "intervalHintDaily": "Napi",
+    "intervalHintWeekly": "Heti",
+    "intervalHintMonthly": "Havi",
+    "intervalHintYearly": "Éves"
   },
   "payees": {
     "noPayeeFound": "Nincs ilyen partner.",

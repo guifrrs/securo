@@ -1695,7 +1695,12 @@
     "trackingWallet": "Гаманець",
     "wallet": "Гаманець",
     "selectWallet": "Виберіть гаманець",
-    "walletHint": "Відстежуйте цю ціль за сумарною вартістю всіх активів у вибраному гаманці."
+    "walletHint": "Відстежуйте цю ціль за сумарною вартістю всіх активів у вибраному гаманці.",
+    "saveFailed": "Не вдалося зберегти ціль. Спробуйте ще раз.",
+    "notFound": "Ця ціль більше не існує.",
+    "linkedAccountNotFound": "Пов'язаний рахунок не знайдено.",
+    "linkedAssetNotFound": "Пов'язаний актив не знайдено.",
+    "linkedWalletNotFound": "Пов'язаний гаманець не знайдено."
   },
   "recurring": {
     "makeFromTransaction": "Нова регулярна операція з цієї операції",
@@ -1916,7 +1921,9 @@
       "rules": "Правила",
       "queue": "Чекає на вас",
       "history": "Історія"
-    }
+    },
+    "activeHint": "Правило увімкнено. Натисніть, щоб вимкнути",
+    "inactiveHint": "Правило вимкнено. Натисніть, щоб увімкнути"
   },
   "categories": {
     "title": "Категорії",
@@ -2575,7 +2582,20 @@
       "page": "Сторінка {{page}} з {{pages}}",
       "previousPage": "Попередня сторінка",
       "nextPage": "Наступна сторінка"
-    }
+    },
+    "rangeHint30d": "Останні 30 днів",
+    "rangeHintLast3m": "Останні 3 місяці",
+    "rangeHintLast6m": "Останні 6 місяців",
+    "rangeHintLast12m": "Останні 12 місяців",
+    "rangeHintLast24m": "Останні 24 місяці",
+    "rangeHintYtd": "З початку року",
+    "rangeHintNext3m": "Наступні 3 місяці",
+    "rangeHintNext6m": "Наступні 6 місяців",
+    "rangeHintNext12m": "Наступні 12 місяців",
+    "intervalHintDaily": "По днях",
+    "intervalHintWeekly": "По тижнях",
+    "intervalHintMonthly": "По місяцях",
+    "intervalHintYearly": "По роках"
   },
   "payees": {
     "noPayeeFound": "Отримувача не знайдено.",

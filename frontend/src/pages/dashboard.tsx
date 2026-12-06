@@ -75,7 +75,7 @@ import { useAuth } from '@/contexts/auth-context'
 import { WorkspaceContext } from '@/contexts/workspace-context'
 import { useCollectionFilter } from '@/contexts/collection-filter-context'
 import { resolveDateFnsLocale } from '@/lib/date-fns-locale'
-import type { Rule, Transaction } from '@/types'
+import type { Rule, Transaction, TransactionApplyScope } from '@/types'
 import { formatCompactCurrency, formatCurrency, ltrAmount } from '@/lib/format'
 import { shouldShowPendingBadge } from '@/lib/transaction-status'
 import { readCalendarDateBasis } from '@/lib/transaction-calendar'
@@ -540,7 +540,8 @@ export default function DashboardPage() {
   })
 
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => transactions.delete(id),
+    mutationFn: (payload: { id: string; applyTo?: TransactionApplyScope }) =>
+      transactions.delete(payload.id, payload.applyTo ?? 'this'),
     onSuccess: () => {
       invalidateFinancialQueries(queryClient)
       closeEditDialog()
@@ -1128,7 +1129,7 @@ export default function DashboardPage() {
                 </TooltipTrigger>
                 <TooltipContent className="w-56">
                   <p>{t('dashboard.netWorthTooltip')}</p>
-                  <div className="mt-1.5 pt-1.5 border-t border-background/20 space-y-0.5">
+                  <div className="mt-1.5 pt-1.5 border-t border-border space-y-0.5">
                     <div className="flex justify-between gap-3">
                       <span>{t('dashboard.cashBalance')}</span>
                       <span>{mask(formatCurrency(netWorthCashBalance, primaryCurrency, locale))}</span>
@@ -1301,6 +1302,9 @@ export default function DashboardPage() {
                         type: 'debit',
                         from: monthStart,
                         to: monthEnd,
+                        // The category total counts only the user's share of
+                        // a split, as the Expenses card does.
+                        ownShare: true,
                       })
                     }
                   >
@@ -2267,9 +2271,7 @@ export default function DashboardPage() {
         onSave={(data, _recurring, _installment, _files, action) => {
           if (editingTx) updateMutation.mutate({ id: editingTx.id, ...data, action })
         }}
-        onDelete={() => {
-          if (editingTx) deleteMutation.mutate(editingTx.id)
-        }}
+        onDelete={editingTx ? (applyTo) => deleteMutation.mutate({ id: editingTx.id, applyTo }) : undefined}
         onUnlinkTransfer={(pairId) => unlinkTransferMutation.mutate(pairId)}
         onCreateRule={(tx) => {
           closeEditDialog()

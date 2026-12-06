@@ -23,6 +23,7 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 
 - **Lote 1** (2026-12-06): fixes e perfs 🟢 e 🟡, por cherry-pick em ordem cronológica. 79 entraram. 23 ficaram ⏭️ porque dependem de features ainda não portadas; voltam quando a feature entrar. Os testes do upstream que dependem dessas features (suspensão, RLS, half-up do #1995) foram tirados dos arquivos portados.
 - **Lote 2** (2026-12-06): câmbio e Pluggy. Entraram o #1995 (conversões arredondadas half-up e com limite), o #2159 que dependia dele, o #2123 (payees de transferência Pluggy por CPF/CNPJ), o #2236 que dependia dele e o #2267 (cobranças do cartão Nubank casadas com o Open Finance). O teste half-up de recorrentes tirado no lote 1 voltou. #1952 e #1989 (valores de ativo acima de 1 bilhão) ficaram ⏭️.
+- **Lote 3** (2026-12-06): transações, metas, categorias e regras. Entraram os drill-downs do dashboard que somam igual ao card (#2128), o escopo ao apagar parcelas sincronizadas (#2059), as recusas de metas traduzidas (#2223, com o tratamento de erro do `create_goal` vindo do #2182), só debit/credit como tipo de transação (#2238, sem a parte de reembolsos), a validação de cor de categoria (#2284, só o backend; o campo da tela vem com a feature #2274), as dicas estilizadas (#2285, que o switch usa) e o switch das regras (#2288). Os dois fixes de gráfico de metas ficaram ⏭️ esperando a feature #1842.
 
 ## Features
 
@@ -155,13 +156,13 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | perf: sum per account before joining accounts under row security | balances | [#2058](https://github.com/securo-finance/securo/pull/2058) | `3f52c12b` | 🟢 Limpo | ⏭️ depende de #1881 (RLS) |
 | perf: read the list scope as a UNION ALL instead of an OR | transactions | [#2079](https://github.com/securo-finance/securo/pull/2079) | `0d23deee` | 🟡 Leve | ✅ lote 1 |
 | refresh the reimbursements section after a link is saved | transactions | [#2156](https://github.com/securo-finance/securo/pull/2156) | `4df0b998` | 🟡 Leve | ⏭️ depende de #1776 (reembolsos vinculados) |
-| prompt for delete scope on synced installments | transactions | [#2059](https://github.com/securo-finance/securo/pull/2059) | `2e5b3dee` | 🟠 Médio | ⬜ |
+| prompt for delete scope on synced installments | transactions | [#2059](https://github.com/securo-finance/securo/pull/2059) | `2e5b3dee` | 🟠 Médio | ✅ lote 3 |
 | never pair a reimbursement-linked row as a transfer | transactions | [#2208](https://github.com/securo-finance/securo/pull/2208) | `182d4659` | 🟠 Médio | ⬜ |
 | spread a refund over category lines in whole cents | reimbursements | [#2184](https://github.com/securo-finance/securo/pull/2184) | `1f267c99` | 🟡 Leve | ⏭️ depende de #1776 (reembolsos vinculados) |
 | measure card limit usage by everything still owed | accounts | [#2231](https://github.com/securo-finance/securo/pull/2231) | `78f498ec` | 🟡 Leve | ✅ lote 1 |
 | show the closed cycle whose bill is not published yet | credit-card | [#2138](https://github.com/securo-finance/securo/pull/2138) | `ba366f1a` | 🟡 Leve | ✅ lote 1 |
 | round a converted refund once again after per-part cents | reimbursements | [#2232](https://github.com/securo-finance/securo/pull/2232) | `ced1a26d` | 🟠 Médio | ⬜ |
-| accept only debit or credit as a transaction type | transactions | [#2238](https://github.com/securo-finance/securo/pull/2238) | `af6bf20e` | 🟠 Médio | ⬜ |
+| accept only debit or credit as a transaction type | transactions | [#2238](https://github.com/securo-finance/securo/pull/2238) | `af6bf20e` | 🟠 Médio | ✅ lote 3 |
 | refuse an explicit null on NOT NULL fields with 422 | transactions | [#2253](https://github.com/securo-finance/securo/pull/2253) | `cae534c0` | 🟡 Leve | ✅ lote 1 |
 | read the shared split rows by key in the summary correction | transactions | [#2174](https://github.com/securo-finance/securo/pull/2174) | `673c71b4` | 🟡 Leve | ⏭️ depende de #1881 (RLS) |
 | round a half-counted anchor's share once | reimbursements | [#2224](https://github.com/securo-finance/securo/pull/2224) | `831fac1d` | 🟡 Leve | ⏭️ depende de #1776 (reembolsos vinculados) |
@@ -173,15 +174,15 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 |---|---|---|---|---|---|
 | perf: read the income-expenses forecast once per window | reports | [#1905](https://github.com/securo-finance/securo/pull/1905) | `3426e4ed` | 🟢 Limpo | ✅ lote 1 |
 | align Balance Evolution and date badges to accrual mode | dashboard | [#1930](https://github.com/securo-finance/securo/pull/1930) | `68ee9834` | 🟡 Leve | ✅ lote 1 |
-| draw asset history from the last valuation and stop repeating axis months | goals | [#1949](https://github.com/securo-finance/securo/pull/1949) | `d818363d` | 🟠 Médio | ⬜ |
-| keep the target label above the floor line and off the axis | goals | [#1950](https://github.com/securo-finance/securo/pull/1950) | `72dd367e` | 🟠 Médio | ⬜ |
+| draw asset history from the last valuation and stop repeating axis months | goals | [#1949](https://github.com/securo-finance/securo/pull/1949) | `d818363d` | 🟠 Médio | ⏭️ depende de #1842 (histórico de metas) |
+| keep the target label above the floor line and off the axis | goals | [#1950](https://github.com/securo-finance/securo/pull/1950) | `72dd367e` | 🟠 Médio | ⏭️ depende de #1842 (histórico de metas) |
 | match tracked goal amounts to the Accounts screen and today's valuations | goals | [#1947](https://github.com/securo-finance/securo/pull/1947) | `c285b481` | 🟢 Limpo | ✅ lote 1 |
 | deduplicate twice-monthly payroll | forecast | [#2011](https://github.com/securo-finance/securo/pull/2011) | `228fb143` | 🟢 Limpo | ✅ lote 1 |
 | count twice-monthly payroll once when a weekend payday moves | forecast | [#2024](https://github.com/securo-finance/securo/pull/2024) | `180f49a9` | 🟡 Leve | ✅ lote 1 |
 | always net reimbursements in the balance chart and hide the switch | dashboard | [#2126](https://github.com/securo-finance/securo/pull/2126) | `4a7b2d2e` | 🟡 Leve | ⏭️ depende de #1776 (reembolsos vinculados) |
 | avoid the arrow ligature in capped negative statement changes | reports | [#2124](https://github.com/securo-finance/securo/pull/2124) | `4a8c6e19` | 🟢 Limpo | ✅ lote 1 |
 | perf: load the signed-in dashboard in fewer round trips | dashboard | [#2130](https://github.com/securo-finance/securo/pull/2130) | `eea3a329` | 🟠 Médio | ⬜ |
-| make the income, expense and category drill-downs add up to their card | dashboard | [#2128](https://github.com/securo-finance/securo/pull/2128) | `0e020d1a` | 🟠 Médio | ⬜ |
+| make the income, expense and category drill-downs add up to their card | dashboard | [#2128](https://github.com/securo-finance/securo/pull/2128) | `0e020d1a` | 🟠 Médio | ✅ lote 3 |
 | perf: render the preloaded dashboard without a suspended reveal | dashboard | [#2131](https://github.com/securo-finance/securo/pull/2131) | `c2a23bd5` | 🟡 Leve | ⏭️ depende de #2130 (dashboard em menos idas ao servidor) |
 | group a merchant's charges across spacing and punctuation | forecast | [#2135](https://github.com/securo-finance/securo/pull/2135) | `f405f846` | 🟢 Limpo | ✅ lote 1 |
 | recognise a twice-monthly payroll whose halves differ | forecast | [#2168](https://github.com/securo-finance/securo/pull/2168) | `ecf329a9` | 🟡 Leve | ✅ lote 1 |
@@ -191,14 +192,14 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | sum the summary's balances once and allow more API processes | dashboard | [#2169](https://github.com/securo-finance/securo/pull/2169) | `5c3c98ed` | 🟡 Leve | ✅ lote 1 |
 | keep the suggest-budgets dialog content inside its edge | budgets | [#2177](https://github.com/securo-finance/securo/pull/2177) | `944ed08a` | 🟡 Leve | ✅ lote 1 |
 | show the API's message when a goal cannot be saved | goals | [#2186](https://github.com/securo-finance/securo/pull/2186) | `5e886ef7` | 🟢 Limpo | ✅ lote 1 |
-| answer a failed goal edit with the fixed message and translate the goal refusals | goals | [#2223](https://github.com/securo-finance/securo/pull/2223) | `84362a6a` | 🟠 Médio | ⬜ |
+| answer a failed goal edit with the fixed message and translate the goal refusals | goals | [#2223](https://github.com/securo-finance/securo/pull/2223) | `84362a6a` | 🟠 Médio | ✅ lote 3 |
 | round each converted category line to cents that add up to the row | reports | [#2183](https://github.com/securo-finance/securo/pull/2183) | `81584b1a` | 🟢 Limpo | ✅ lote 1 |
 | round each converted split part to cents in a shared workspace | reports | [#2180](https://github.com/securo-finance/securo/pull/2180) | `9049d514` | 🟡 Leve | ✅ lote 1 |
 | show the uncategorized bucket in the reader's language | dashboard | [#2228](https://github.com/securo-finance/securo/pull/2228) | `9b0d8365` | 🟡 Leve | ✅ lote 1 |
 | refuse an unsupported currency with 422 | goals | [#2239](https://github.com/securo-finance/securo/pull/2239) | `4e4f0ca1` | 🟡 Leve | ✅ lote 1 |
 | keep a legacy currency when editing a goal | goals | [#2248](https://github.com/securo-finance/securo/pull/2248) | `13ef8764` | 🟡 Leve | ✅ lote 1 |
 | keep the name and full amount in a narrow suggestion row | budgets | [#2283](https://github.com/securo-finance/securo/pull/2283) | `50d693e1` | 🟡 Leve | ✅ lote 1 |
-| name the short presets and controls in styled hints | reports | [#2285](https://github.com/securo-finance/securo/pull/2285) | `2fc774c9` | 🟠 Médio | ⬜ |
+| name the short presets and controls in styled hints | reports | [#2285](https://github.com/securo-finance/securo/pull/2285) | `2fc774c9` | 🟠 Médio | ✅ lote 3 |
 | wrap the money map header and legend on narrow screens | reports | [#2294](https://github.com/securo-finance/securo/pull/2294) | `1c735590` | 🟡 Leve | ✅ lote 1 |
 
 ### Recorrentes, regras e categorias
@@ -212,8 +213,8 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | refuse a null or unsupported currency with 422 | recurring | [#2241](https://github.com/securo-finance/securo/pull/2241) | `f23140f7` | 🟡 Leve | ✅ lote 1 |
 | say when a card subscription's amount is an average | recurring | [#2246](https://github.com/securo-finance/securo/pull/2246) | `9929e9eb` | 🟠 Médio | ⬜ |
 | start a new category with its group's color | categories | [#2273](https://github.com/securo-finance/securo/pull/2273) | `3b38657e` | 🟡 Leve | ✅ lote 1 |
-| accept only #rgb or #rrggbb as a category or group color | categories | [#2284](https://github.com/securo-finance/securo/pull/2284) | `1ba22105` | 🟠 Médio | ⬜ |
-| turn rules on and off with a switch | rules | [#2288](https://github.com/securo-finance/securo/pull/2288) | `4bb71e0a` | 🟠 Médio | ⬜ |
+| accept only #rgb or #rrggbb as a category or group color | categories | [#2284](https://github.com/securo-finance/securo/pull/2284) | `1ba22105` | 🟠 Médio | ✅ lote 3 |
+| turn rules on and off with a switch | rules | [#2288](https://github.com/securo-finance/securo/pull/2288) | `4bb71e0a` | 🟠 Médio | ✅ lote 3 |
 
 ### Câmbio, moedas e idiomas
 

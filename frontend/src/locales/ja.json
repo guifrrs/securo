@@ -1672,7 +1672,12 @@
     "trackingWallet": "ウォレット",
     "wallet": "ウォレット",
     "selectWallet": "ウォレットを選択",
-    "walletHint": "選択したウォレット内の全資産の合計値でこの目標を追跡します。"
+    "walletHint": "選択したウォレット内の全資産の合計値でこの目標を追跡します。",
+    "saveFailed": "目標を保存できませんでした。もう一度お試しください。",
+    "notFound": "この目標はもう存在しません。",
+    "linkedAccountNotFound": "リンクされた口座が見つかりません。",
+    "linkedAssetNotFound": "リンクされた資産が見つかりません。",
+    "linkedWalletNotFound": "リンクされたウォレットが見つかりません。"
   },
   "recurring": {
     "makeFromTransaction": "この取引から定期取引を作成",
@@ -1883,7 +1888,9 @@
       "rules": "ルール",
       "queue": "要対応",
       "history": "履歴"
-    }
+    },
+    "activeHint": "ルールは有効です。クリックで無効にします",
+    "inactiveHint": "ルールは無効です。クリックで有効にします"
   },
   "categories": {
     "title": "カテゴリ",
@@ -2536,7 +2543,20 @@
       "page": "{{page}} / {{pages}} ページ",
       "previousPage": "前のページ",
       "nextPage": "次のページ"
-    }
+    },
+    "rangeHint30d": "過去30日間",
+    "rangeHintLast3m": "過去3か月",
+    "rangeHintLast6m": "過去6か月",
+    "rangeHintLast12m": "過去12か月",
+    "rangeHintLast24m": "過去24か月",
+    "rangeHintYtd": "年初から今日まで",
+    "rangeHintNext3m": "今後3か月",
+    "rangeHintNext6m": "今後6か月",
+    "rangeHintNext12m": "今後12か月",
+    "intervalHintDaily": "日別",
+    "intervalHintWeekly": "週別",
+    "intervalHintMonthly": "月別",
+    "intervalHintYearly": "年別"
   },
   "payees": {
     "noPayeeFound": "取引相手が見つかりません。",

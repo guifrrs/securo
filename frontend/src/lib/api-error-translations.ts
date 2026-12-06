@@ -68,6 +68,14 @@ const KNOWN_MESSAGES: Record<string, string> = {
   "Linked transaction must be your own credit in the settlement's currency": 'splitGroups.errorReceiverCurrency',
   // The instance has no free database connection right now (issue #600).
   'The instance is at its database connection limit. Try again in a moment.': 'common.databaseBusy',
+  // Fixed answer to an unexpected error, whose own text stays in the server
+  // log because it can carry SQL and its parameters (task 645).
+  'The goal could not be saved. Try again.': 'goals.saveFailed',
+  // The goal routes' own refusals (issue #763).
+  'Goal not found': 'goals.notFound',
+  'Linked account not found': 'goals.linkedAccountNotFound',
+  'Linked asset not found': 'goals.linkedAssetNotFound',
+  'Linked wallet not found': 'goals.linkedWalletNotFound',
 }
 
 /**

@@ -2,7 +2,7 @@ import calendar
 import uuid
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Optional
+from typing import Optional, cast
 
 from sqlalchemy import and_, or_, select, true
 from sqlalchemy.exc import IntegrityError
@@ -23,7 +23,7 @@ from app.schemas.recurring_transaction import (
     RecurringTransactionCreate,
     RecurringTransactionUpdate,
 )
-from app.schemas.transaction import TransactionCreate
+from app.schemas.transaction import TransactionCreate, TransactionType
 from app.services import category_line_service, category_service, recurring_match_service
 from app.services.credit_card_service import apply_effective_date
 from app.services.fx_rate_service import (
@@ -428,7 +428,7 @@ async def pay_recurring_transaction(
                 amount=amount,
                 currency=currency,
                 date=pay_date,
-                type=recurring.type,
+                type=cast(TransactionType, recurring.type),
                 account_id=account_id,
                 category_id=recurring.category_id,
             ),
