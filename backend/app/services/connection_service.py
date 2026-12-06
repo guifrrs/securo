@@ -5,7 +5,7 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any, Literal, Optional
 
 from sqlalchemy import delete, exists, func, or_, select, update
@@ -16,7 +16,14 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from app.core.app_clock import app_today
 from app.core.config import get_settings
-from app.core.money import as_stored_amount
+from app.core.money import (
+    CENTS,
+    MAX_MONEY_AMOUNT,
+    MoneyOutOfRange,
+    as_stored_amount,
+    bounded_fx_rate,
+    quantize_bounded_conversion,
+)
 from app.models.asset import PROVIDER_VALUE_DATE_METADATA_KEY, Asset
 from app.models.asset_group import AssetGroup
 from app.models.asset_transaction import AssetTransaction
@@ -96,7 +103,12 @@ from app.services.fx_rate_service import (
     stamp_account_amount,
     stamp_primary_amount,
 )
-from app.services.payee_service import find_payee_by_name, get_or_create_payee
+from app.services.payee_service import (
+    find_payee_by_name,
+    find_sync_payee,
+    get_or_create_payee,
+    parse_sync_tax_id,
+)
 from app.services.transaction_match_service import find_unique_transaction_match
 
 logger = logging.getLogger(__name__)
@@ -312,9 +324,13 @@ PLUGGY_CATEGORY_MAP = {
     "Education": "Educação",
     "Subscriptions": "Assinaturas",
     "Online services": "Assinaturas",
+    # A generic transfer with two different documents reaches the Pluggy
+    # provider as "Third party transfers", which is left unmapped: a salary or
+    # a Pix to someone else is income or an expense, not a transfer.
     "Transfer": "Transferências",
     "Transfers": "Transferências",
     "Wire transfers": "Transferências",
+    "Same person transfer": "Transferências",
 }
 
 
@@ -1485,8 +1501,21 @@ def _same_cents(left: Optional[Decimal], right: Optional[Decimal]) -> bool:
     """Whether two optional money values agree to the cent."""
     if left is None or right is None:
         return left is right
-    cent = Decimal("0.01")
-    return Decimal(str(left)).quantize(cent) == Decimal(str(right)).quantize(cent)
+    try:
+        left_dec = Decimal(str(left))
+        right_dec = Decimal(str(right))
+        if (
+            not left_dec.is_finite()
+            or not right_dec.is_finite()
+            or abs(left_dec) > MAX_MONEY_AMOUNT + Decimal("1")
+            or abs(right_dec) > MAX_MONEY_AMOUNT + Decimal("1")
+        ):
+            return False
+        return left_dec.quantize(CENTS, rounding=ROUND_HALF_UP) == right_dec.quantize(
+            CENTS, rounding=ROUND_HALF_UP
+        )
+    except InvalidOperation:
+        return False
 
 
 async def _stamp_synced_primary_amount(
@@ -1504,18 +1533,52 @@ async def _stamp_synced_primary_amount(
     row's account-currency amount whatever the user's primary currency is,
     since the account balance must not depend on it (ADR 0027).
 
-    The transaction's amount must already be the charged amount.
+    The transaction's amount must already be the charged amount. If either the
+    primary or account stamp overflows its column (issue #1795), all four FX
+    fields are restored to their previous values so one bad conversion never
+    half-stamps the row or fails the sync.
     """
-    if converted is not None:
-        transaction.amount_primary = converted
-        transaction.fx_rate_used = converted / transaction.amount
-        await stamp_account_amount(
-            session, transaction, bank_amount=account_amount, recompute=restamp_account
-        )
-    else:
-        await stamp_primary_amount(
-            session, user_id, transaction,
-            account_amount=account_amount, restamp_account=restamp_account,
+    before = (
+        transaction.amount_primary,
+        transaction.fx_rate_used,
+        transaction.amount_account,
+        transaction.amount_account_source,
+    )
+    try:
+        if converted is not None:
+            raw_converted = Decimal(str(converted))
+            primary = quantize_bounded_conversion(raw_converted)
+            if transaction.amount:
+                try:
+                    rate = bounded_fx_rate(
+                        raw_converted / Decimal(str(transaction.amount)),
+                        allow_zero=(primary == 0),
+                    )
+                except ValueError as exc:
+                    raise MoneyOutOfRange(str(exc)) from exc
+            else:
+                rate = Decimal("1")
+            transaction.amount_primary = primary
+            transaction.fx_rate_used = rate
+            await stamp_account_amount(
+                session, transaction, bank_amount=account_amount, recompute=restamp_account
+            )
+        else:
+            await stamp_primary_amount(
+                session, user_id, transaction,
+                account_amount=account_amount, restamp_account=restamp_account,
+            )
+    except MoneyOutOfRange as exc:
+        (
+            transaction.amount_primary,
+            transaction.fx_rate_used,
+            transaction.amount_account,
+            transaction.amount_account_source,
+        ) = before
+        logger.warning(
+            "Not stamping synced FX amounts for transaction %s: %s",
+            transaction.id,
+            exc,
         )
 
 
@@ -2154,7 +2217,12 @@ async def _run_first_import(
             payee_id = None
             if txn_data.payee:
                 payee_entity = await get_or_create_payee(
-                    session, user_id, txn_data.payee, workspace_id=workspace_id
+                    session,
+                    user_id,
+                    txn_data.payee,
+                    workspace_id=workspace_id,
+                    tax_id_kind=txn_data.payee_tax_id_kind,
+                    tax_id_value=txn_data.payee_tax_id_value,
                 )
                 payee_id = payee_entity.id
 
@@ -2672,44 +2740,136 @@ async def _refresh_provider_values(
             )
             await category_line_service.rescale_lines(session, transaction, old_amount)
 
-    await _refresh_payee(session, transaction, previous.payee, txn_data.payee)
+    # A row synced by an older parser holds the name that parser gave for
+    # the same payload; it is still the provider's, not the user's.
+    previous_payee = previous.payee
+    if transaction.payee in previous.previous_payee_aliases:
+        previous_payee = transaction.payee
+    await _refresh_payee(
+        session,
+        transaction,
+        previous_payee,
+        txn_data,
+        previous_tax_id=(previous.payee_tax_id_kind, previous.payee_tax_id_value),
+    )
 
 
 async def _refresh_payee(
     session: AsyncSession,
     transaction: Transaction,
     previous: Optional[str],
-    incoming: Optional[str],
+    txn_data: TransactionData,
+    *,
+    previous_tax_id: tuple[Optional[str], Optional[str]] = (None, None),
 ) -> Optional[uuid.UUID]:
     """Take a provider's corrected payee where the row still holds its last one.
 
-    The linked payee follows only while it is still the one the old name
-    gave; one a rule or the user picked stays. A blank name links none.
+    The name follows while the row still holds the one the provider sent
+    last. The linked payee follows only while it is still one the sync would
+    have linked for that name or its CPF/CNPJ (`_holds_synced_payee`) and
+    the sync's record does not show the user changing it
+    (`_sync_gave_payee`); one a rule or the user picked stays. A blank name
+    links none.
+
+    An unchanged name still brings a new valid document, which reaches the
+    payee it resolves to (`get_or_create_payee`). The row moves to that payee
+    only when the record shows the sync gave the current one: a payee the
+    user picked under the same name looks the same otherwise, and stays. A
+    row whose payee was removed stays without one, whatever name comes next.
+
     Returns the payee this linked, if any, so the settled row's rules may
     still replace it (`apply_rules_to_settled_transaction`).
     """
-    if transaction.payee != previous or incoming == previous:
+    incoming = txn_data.payee
+    if transaction.payee != previous:
+        return None
+    unchanged = incoming == previous
+    incoming_tax_id = parse_sync_tax_id(txn_data.payee_tax_id_kind, txn_data.payee_tax_id_value)
+    if unchanged and incoming_tax_id is None:
         return None
     transaction.payee = incoming
-    previous_entity = (
-        await find_payee_by_name(session, transaction.workspace_id, previous)
-        if previous
-        else None
-    )
-    previous_id = previous_entity.id if previous_entity else None
-    if transaction.payee_id != previous_id:
+    if not await _holds_synced_payee(session, transaction, previous, previous_tax_id):
+        return None
+    gave_payee = _sync_gave_payee(transaction)
+    if gave_payee is False:
+        return None
+    if (previous or "").strip() and transaction.payee_id is None:
+        # The last payload named someone and the row links nobody: the
+        # payee was removed (deleting one unlinks its rows), so a
+        # correction does not bring one back.
         return None
     name = (incoming or "").strip()
-    transaction.payee_id = (
+    if unchanged and not name:
+        return None
+    resolved_id = (
         (
             await get_or_create_payee(
-                session, transaction.user_id, name, workspace_id=transaction.workspace_id
+                session,
+                transaction.user_id,
+                name,
+                workspace_id=transaction.workspace_id,
+                tax_id_kind=txn_data.payee_tax_id_kind,
+                tax_id_value=txn_data.payee_tax_id_value,
             )
         ).id
         if name
         else None
     )
-    return transaction.payee_id
+    if unchanged and (resolved_id == transaction.payee_id or gave_payee is not True):
+        return None
+    transaction.payee_id = resolved_id
+    raw = transaction.raw_data
+    if gave_payee is True and isinstance(raw, dict):
+        # The sync moved the link itself: keep the record in step, or the
+        # row would read as the user's (`_holds_user_work`).
+        transaction.raw_data = {**raw, SYNC_PAYEE_KEY: str(resolved_id) if resolved_id else ""}
+    return resolved_id
+
+
+def _sync_gave_payee(transaction: Transaction) -> Optional[bool]:
+    """Whether the sync's record names the row's current payee.
+
+    True when it does, False when the payee changed after the sync gave one,
+    None when there is no record (`SYNC_PAYEE_KEY` is kept for pending rows
+    only). `USER_EDITED_KEY` is not read: a category edit sets it too.
+    """
+    raw = transaction.raw_data if isinstance(transaction.raw_data, dict) else {}
+    recorded = raw.get(SYNC_PAYEE_KEY)
+    if not isinstance(recorded, str):
+        return None
+    return recorded == (str(transaction.payee_id) if transaction.payee_id else "")
+
+
+async def _holds_synced_payee(
+    session: AsyncSession,
+    transaction: Transaction,
+    previous: Optional[str],
+    previous_tax_id: tuple[Optional[str], Optional[str]],
+) -> bool:
+    """Whether the row still links a payee the last payload gave it.
+
+    That is the payee named like the last payload's name, or the one its
+    CPF/CNPJ resolves to: a document can link a payee under another name. No
+    link counts as the provider's only where neither finds a payee (the last
+    payload named nobody the workspace knows).
+    """
+    candidates: set[Optional[uuid.UUID]] = set()
+    if previous:
+        by_name = await find_payee_by_name(session, transaction.workspace_id, previous)
+        if by_name is not None:
+            candidates.add(by_name.id)
+    kind, value = previous_tax_id
+    if parse_sync_tax_id(kind, value) is not None:
+        by_document = await find_sync_payee(
+            session,
+            transaction.workspace_id,
+            previous,
+            tax_id_kind=kind,
+            tax_id_value=value,
+        )
+        if by_document is not None:
+            candidates.add(by_document.id)
+    return transaction.payee_id in (candidates or {None})
 
 
 async def _refresh_twin_payee(
@@ -2731,7 +2891,7 @@ async def _refresh_twin_payee(
         or not _takes_plugin_correction(transaction, txn_data)
     ):
         return None
-    return await _refresh_payee(session, transaction, sent.get("payee"), txn_data.payee)
+    return await _refresh_payee(session, transaction, sent.get("payee"), txn_data)
 
 
 def _takes_plugin_correction(transaction: Transaction, txn_data) -> bool:
@@ -5574,6 +5734,8 @@ async def sync_connection(
                                     user_id,
                                     synced_dup.payee,
                                     workspace_id=workspace_id,
+                                    tax_id_kind=txn_data.payee_tax_id_kind,
+                                    tax_id_value=txn_data.payee_tax_id_value,
                                 )
                             ).id
                             linked_payee_id = synced_dup.payee_id
@@ -5629,6 +5791,8 @@ async def sync_connection(
                         user_id,
                         txn_data.payee,
                         workspace_id=workspace_id,
+                        tax_id_kind=txn_data.payee_tax_id_kind,
+                        tax_id_value=txn_data.payee_tax_id_value,
                     )
                     sync_payee_id = sync_payee_entity.id
 

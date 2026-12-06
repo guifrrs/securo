@@ -683,3 +683,63 @@ async def test_sync_placeholder_subcent_equivalent_amount_keeps_typed_primary(
         "BRL",
     )
     assert tx.amount_primary == Decimal("90.00")
+
+@pytest.mark.asyncio
+async def test_import_placeholder_fx_rate_override_on_usd_account_survives_round_trip(
+    session: AsyncSession, test_user: User, test_workspace, usd_brl_rates
+):
+    """On a USD account (where `amount_account` is None), an `fx_rate` CSV
+    override on a matching-amount USD placeholder clears `amount_primary_typed`
+    so a BRL -> USD -> BRL round trip re-derives at market FX instead of
+    resurrecting the placeholder's typed 90.00 BRL."""
+    user_id, workspace_id = test_user.id, test_workspace.id
+    usd_account = Account(
+        id=uuid.uuid4(),
+        user_id=user_id,
+        workspace_id=workspace_id,
+        name="USD Checking",
+        type="checking",
+        balance=Decimal("0"),
+        currency="USD",
+    )
+    session.add(usd_account)
+    await session.commit()
+    await session.refresh(usd_account)
+
+    placeholder_id = await _make_typed_usd_placeholder(
+        session, workspace_id, user_id, usd_account
+    )
+
+    incoming = [
+        TransactionImport(
+            description="NETFLIX SUBSCRIPTION",
+            amount=Decimal("18.43"),
+            date=D_CHARGE,
+            type="debit",
+            currency="USD",
+            fx_rate=Decimal("5.28"),
+        )
+    ]
+    with patch("app.services.import_service.apply_rules_to_transaction", new_callable=AsyncMock):
+        imported, _, _, _ = await import_transactions(
+            session, workspace_id, user_id, usd_account.id, incoming, "csv"
+        )
+
+    assert imported == 1
+    txs = await _real_txs(session, usd_account.id)
+    assert len(txs) == 1
+    tx = txs[0]
+    assert tx.id == placeholder_id
+    assert tx.amount_account is None
+    assert tx.amount_primary == Decimal("97.31")
+    assert tx.fx_rate_used == Decimal("5.28")
+    assert (tx.amount_primary_typed, tx.amount_primary_typed_currency) == (None, None)
+
+    await _switch_display_currency(session, user_id, "USD")
+    await session.refresh(tx)
+    assert tx.amount_primary == Decimal("18.43")
+
+    await _switch_display_currency(session, user_id, "BRL")
+    await session.refresh(tx)
+    assert tx.amount_primary == Decimal("101.37")
+    assert (tx.amount_primary_typed, tx.amount_primary_typed_currency) == (None, None)

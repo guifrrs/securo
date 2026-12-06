@@ -10,6 +10,7 @@ from sqlalchemy.orm import selectinload
 from app.core.app_clock import app_timezone, app_today
 from app.core.config import get_settings
 from app.core.currency import same_currency
+from app.core.money import as_stored_amount
 from app.core.shared_scope import in_bound_workspace
 from app.models.account import Account
 from app.models.bank_connection import BankConnection
@@ -346,7 +347,7 @@ async def _sum_to_primary(
             fx_fallback = True
             total += float(amount)
             continue
-        total += float((Decimal(str(amount)) * rate).quantize(Decimal("0.01")))
+        total += float(as_stored_amount(Decimal(str(amount)) * rate))
     return total, fx_fallback
 
 
@@ -1384,7 +1385,7 @@ async def get_projected_transactions(
             )
             if rate is not None:
                 amt_primary = float(
-                    (Decimal(str(rec.amount)) * rate).quantize(Decimal("0.01"))
+                    as_stored_amount(Decimal(str(rec.amount)) * rate)
                 )
 
         for occ_date, report_date in occurrences:

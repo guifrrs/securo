@@ -1204,7 +1204,7 @@ async def enrich_with_category_suggestions(
 
 def _cents(value: Decimal) -> Decimal:
     """A conversion as `Numeric(15, 2)` stores it, rounded before it is bounded:
-    9999999999999.9918 fits as 9999999999999.99 (issue #422)."""
+    9999999999999.9918 fits as 9999999999999.99 (issue #1795)."""
     return as_stored_amount(value)
 
 
@@ -1674,6 +1674,7 @@ async def import_transactions(
             if row.source in _SYNCED_SOURCES and row.id not in claimed
         ]
         candidates: dict[int, list[tuple[int, Transaction]]] = {}
+        is_card = account is not None and account.type == "credit_card"
 
         async def find_candidates(index: int) -> None:
             txn_data = included[index]
@@ -1687,7 +1688,12 @@ async def import_transactions(
                 if txn_data.external_id and statement_rows_of(row.raw_data):
                     continue
                 if await find_unique_transaction_match(
-                    session, account_id, txn_data, _SYNCED_SOURCES, candidates=[row]
+                    session,
+                    account_id,
+                    txn_data,
+                    _SYNCED_SOURCES,
+                    candidates=[row],
+                    card=is_card,
                 ):
                     found.append((distance, row))
             found.sort(key=lambda pair: pair[0])
