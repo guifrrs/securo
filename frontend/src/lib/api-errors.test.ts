@@ -95,13 +95,18 @@ describe('localized API errors', () => {
     expect(extractApiError(apiError('Enter a valid http or https endpoint URL'))).toBe(expected)
   })
 
-  // The fixed answer that replaced an unexpected error's own text (task 645).
-  it('shows the fixed goal save error in pt-BR', async () => {
+  // The fixed answers that replaced an unexpected error's own text (task 645).
+  it.each([
+    ['The goal could not be saved. Try again.', 'Não foi possível salvar a meta. Tente de novo.'],
+    [
+      'The bank provider could not complete the request. Try again in a moment.',
+      'O provedor bancário não conseguiu concluir o pedido. Tente de novo em instantes.',
+    ],
+    ['The sync failed. Try again in a moment.', 'A sincronização falhou. Tente de novo em instantes.'],
+  ])('shows the fixed error "%s" in pt-BR', async (message, expected) => {
     await i18n.changeLanguage('pt-BR')
 
-    expect(extractApiError(apiError('The goal could not be saved. Try again.'))).toBe(
-      'Não foi possível salvar a meta. Tente de novo.',
-    )
+    expect(extractApiError(apiError(message))).toBe(expected)
   })
 
   // The goal routes' own refusals (#763).

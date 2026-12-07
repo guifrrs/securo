@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { PluggyConnect } from 'react-pluggy-connect'
 import { connections } from '@/lib/api'
 import { invalidateFinancialQueries } from '@/lib/invalidate-queries'
+import { isSyncGatewayTimeout } from '@/lib/sync-failure'
 import type { BankConnection } from '@/types'
 import { toast } from 'sonner'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -71,12 +72,14 @@ export function BankConnectDialog({
   }, [open, reconnectConnectionId, provider, needsInitialOptions, optionsConfirmed])
 
   const handleSuccess = async (data: { item: { id: string } }) => {
+    let syncing = false
     try {
       let connection: BankConnection | null = null
       if (reconnectConnectionId) {
         // The callback stores the item again and marks the connection active,
         // which a connection that was disconnected needs before it can sync.
         await connections.handleCallback(data.item.id, provider, undefined, undefined, reconnectConnectionId)
+        syncing = true
         await connections.sync(reconnectConnectionId)
       } else {
         const knownConnectionIds = new Set(
@@ -92,6 +95,7 @@ export function BankConnectDialog({
           // Connecting the bank again re-authored the connection that already
           // held it (#1224): the callback only replaced its credentials, so the
           // accounts of this consent appear on a sync, not before.
+          syncing = true
           await connections.sync(connection.id)
         }
       }
@@ -103,8 +107,12 @@ export function BankConnectDialog({
       } else {
         toast.success(t('accounts.connected'))
       }
-    } catch {
-      toast.error(t('accounts.connectError'))
+    } catch (err) {
+      if (syncing && isSyncGatewayTimeout(err)) {
+        toast.warning(t('accounts.syncTimedOut'))
+      } else {
+        toast.error(t('accounts.connectError'))
+      }
     } finally {
       // Also after a failure: the callback may have reactivated the
       // connection before the sync failed, and the list must show that.

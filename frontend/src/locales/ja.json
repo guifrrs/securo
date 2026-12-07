@@ -1366,6 +1366,7 @@
     "syncDone": "同期が完了しました",
     "syncRateLimited": "銀行の1日の利用上限に達したため、新しいデータは取得されませんでした。しばらくしてから再度お試しください。",
     "syncPartial": "一部の口座は更新されましたが、残りの口座は銀行の1日の利用上限に達しました。後ほど再試行されます。",
+    "syncTimedOut": "同期の応答待ちがタイムアウトしました。バックグラウンドで完了する可能性があるため、しばらくしてから再読み込みして確認してください。",
     "syncError": "同期に失敗しました",
     "syncFailure": {
       "failedAt": "前回の同期は {{when}} に失敗しました。",
@@ -1532,7 +1533,9 @@
     "syncAssetsHint": "無効にすると、この接続は口座と取引を同期しますが、プロバイダーの投資保有はそのままにします。",
     "initialSyncSettings": "同期オプション",
     "initialSyncSettingsDesc": "コネクタを開く前にSecuroがインポートする内容を選択してください。",
-    "continueToConnector": "コネクタへ進む"
+    "continueToConnector": "コネクタへ進む",
+    "providerFailed": "銀行プロバイダーがリクエストを完了できませんでした。しばらくしてからもう一度お試しください。",
+    "syncFailed": "同期に失敗しました。しばらくしてからもう一度お試しください。"
   },
   "settings": {
     "rules": "ルール",
@@ -3172,7 +3175,8 @@
       "empty": "エージェントを選んで、財務データとの会話を始めましょう。",
       "openAgents": "エージェントへ",
       "noConversations": "会話はまだありません。",
-      "backToChat": "チャットに戻る"
+      "backToChat": "チャットに戻る",
+      "unknownError": "回答中に問題が発生しました。もう一度お試しください。"
     },
     "form": {
       "createTitle": "新規エージェント",

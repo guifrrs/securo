@@ -1372,6 +1372,7 @@
     "syncDone": "Sincronizzazione completata",
     "syncRateLimited": "Limite giornaliero della banca raggiunto, nessun dato nuovo recuperato. Riprova più tardi.",
     "syncPartial": "Alcuni conti sono stati aggiornati, ma per gli altri è stato raggiunto il limite giornaliero della banca. Verranno riprovati più tardi.",
+    "syncTimedOut": "La sincronizzazione è andata in timeout in attesa di risposta. Potrebbe comunque completarsi in background: aggiorna tra un momento per verificare.",
     "syncError": "Sincronizzazione fallita",
     "syncFailure": {
       "failedAt": "L'ultima sincronizzazione è fallita il {{when}}.",
@@ -1538,7 +1539,9 @@
     "syncAssetsHint": "Se disattivato, questa connessione sincronizza conti e transazioni ma lascia invariati gli investimenti del provider.",
     "initialSyncSettings": "Opzioni di sincronizzazione",
     "initialSyncSettingsDesc": "Scegli cosa deve importare Securo prima di aprire il connettore.",
-    "continueToConnector": "Continua al connettore"
+    "continueToConnector": "Continua al connettore",
+    "providerFailed": "Il provider bancario non è riuscito a completare la richiesta. Riprova tra un momento.",
+    "syncFailed": "La sincronizzazione non è riuscita. Riprova tra un momento."
   },
   "settings": {
     "rules": "Regole",
@@ -3374,7 +3377,8 @@
       "empty": "Scegli un agente e avvia una conversazione con i tuoi dati finanziari.",
       "openAgents": "Vai agli Agenti",
       "noConversations": "Ancora nessuna conversazione.",
-      "backToChat": "Torna alla chat"
+      "backToChat": "Torna alla chat",
+      "unknownError": "Qualcosa è andato storto durante la risposta. Riprova."
     },
     "mcpExternal": {
       "title": "Accesso MCP esterno",

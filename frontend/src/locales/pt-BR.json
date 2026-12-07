@@ -1372,6 +1372,7 @@
     "syncDone": "Sincronização concluída",
     "syncRateLimited": "Limite diário do banco atingido, nenhum dado novo foi buscado. Tente novamente mais tarde.",
     "syncPartial": "Algumas contas foram atualizadas, mas o limite diário do banco foi atingido para as outras. Elas serão tentadas de novo mais tarde.",
+    "syncTimedOut": "A sincronização atingiu o tempo limite aguardando uma resposta. Ela ainda pode terminar em segundo plano — atualize em instantes para conferir.",
     "syncError": "Erro ao sincronizar",
     "syncFailure": {
       "failedAt": "A última sincronização falhou em {{when}}.",
@@ -1538,7 +1539,9 @@
     "syncAssetsHint": "Quando desativado, esta conexão sincroniza contas e transações, mas não altera os investimentos do provedor.",
     "initialSyncSettings": "Opções de sincronização",
     "initialSyncSettingsDesc": "Escolha o que o Securo deve importar antes de abrir o conector.",
-    "continueToConnector": "Continuar para o conector"
+    "continueToConnector": "Continuar para o conector",
+    "providerFailed": "O provedor bancário não conseguiu concluir o pedido. Tente de novo em instantes.",
+    "syncFailed": "A sincronização falhou. Tente de novo em instantes."
   },
   "settings": {
     "rules": "Regras",
@@ -3374,7 +3377,8 @@
       "empty": "Escolha um agente e comece uma conversa com seus dados financeiros.",
       "openAgents": "Ir para Agentes",
       "noConversations": "Nenhuma conversa ainda.",
-      "backToChat": "Voltar ao chat"
+      "backToChat": "Voltar ao chat",
+      "unknownError": "Algo deu errado ao responder. Tente de novo."
     },
     "mcpExternal": {
       "title": "Acesso MCP externo",

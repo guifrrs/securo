@@ -102,6 +102,15 @@ function NavSkeleton() {
   )
 }
 
+/** Shown in the content area while a page's code loads. */
+function PageLoading() {
+  return (
+    <div className="flex items-center justify-center min-h-[50vh]">
+      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+    </div>
+  )
+}
+
 export function AppLayout() {
   const { t } = useTranslation()
   const { user, logout, updateUser } = useAuth()
@@ -691,7 +700,12 @@ export function AppLayout() {
                 </div>
               </div>
               <div className="p-6 max-w-7xl mx-auto">
-                <Outlet />
+                {/* A page whose code is still loading waits here, so the shell
+                mounts and starts its own requests instead of hiding behind
+                the app-wide fallback until the page arrives. */}
+                <Suspense fallback={<PageLoading />}>
+                  <Outlet />
+                </Suspense>
               </div>
             </main>
           </div>
