@@ -36,15 +36,44 @@ vi.mock('@/lib/page-chat-context', () => ({
 
 function holding(id: string, name: string, currentValue: number, over: Partial<Asset> = {}): Asset {
   return {
-    id, user_id: 'user-1', name, type: 'other', currency: 'USD',
-    units: null, valuation_method: 'manual', purchase_date: null, purchase_price: null,
-    sell_date: null, sell_price: null, is_sold: false, growth_type: null, growth_rate: null,
-    growth_frequency: null, growth_start_date: null, is_archived: false, position: 0,
-    current_value: currentValue, current_value_primary: null, gain_loss: null, gain_loss_primary: null,
-    value_count: 0, source: 'manual', connection_id: null, isin: null, maturity_date: null,
-    group_id: null, ticker: null, ticker_exchange: null, last_price: null, last_price_at: null,
-    logo_url: null, provider_value_date: null, average_price: null, total_invested: null,
-    realized_gain: null, transaction_count: 0,
+    id,
+    user_id: 'user-1',
+    name,
+    type: 'other',
+    currency: 'USD',
+    units: null,
+    valuation_method: 'manual',
+    purchase_date: null,
+    purchase_price: null,
+    sell_date: null,
+    sell_price: null,
+    is_sold: false,
+    growth_type: null,
+    growth_rate: null,
+    growth_frequency: null,
+    growth_start_date: null,
+    is_archived: false,
+    position: 0,
+    current_value: currentValue,
+    current_value_primary: null,
+    gain_loss: null,
+    gain_loss_primary: null,
+    value_count: 0,
+    source: 'manual',
+    connection_id: null,
+    isin: null,
+    maturity_date: null,
+    group_id: null,
+    ticker: null,
+    ticker_exchange: null,
+    last_price: null,
+    last_price_at: null,
+    logo_url: null,
+    provider_value_date: null,
+    average_price: null,
+    total_invested: null,
+    realized_gain: null,
+    transaction_count: 0,
     ...over,
   }
 }
@@ -53,7 +82,10 @@ function holding(id: string, name: string, currentValue: number, over: Partial<A
 const HELD = holding('asset-held', 'Held Fund', 100)
 const SELLING = holding('asset-selling', 'Scheduled Sale', 77, { sell_date: '2099-12-20', sell_price: 80 })
 const SOLD = holding('asset-sold', 'Old Sale', 0, {
-  sell_date: '2025-03-20', sell_price: 50, is_sold: true, current_value: null,
+  sell_date: '2025-03-20',
+  sell_price: 50,
+  is_sold: true,
+  current_value: null,
 })
 
 beforeEach(() => {
