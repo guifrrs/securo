@@ -47,6 +47,7 @@ function sold(id: string, name: string, over: Partial<Asset> = {}): Asset {
     purchase_price: null,
     sell_date: '2025-03-20',
     sell_price: null,
+    is_sold: true,
     growth_type: null,
     growth_rate: null,
     growth_frequency: null,

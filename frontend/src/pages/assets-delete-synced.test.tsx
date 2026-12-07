@@ -49,6 +49,7 @@ function asset(overrides: Partial<Asset>): Asset {
     purchase_price: null,
     sell_date: null,
     sell_price: null,
+    is_sold: false,
     growth_type: null,
     growth_rate: null,
     growth_frequency: null,

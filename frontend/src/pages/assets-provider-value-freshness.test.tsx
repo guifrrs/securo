@@ -62,6 +62,7 @@ function syncedAsset(overrides: Partial<Asset> = {}): Asset {
     purchase_price: null,
     sell_date: null,
     sell_price: null,
+    is_sold: false,
     growth_type: null,
     growth_rate: null,
     growth_frequency: null,
@@ -131,6 +132,7 @@ describe('Assets provider value freshness badge', () => {
       syncedAsset({
         provider_value_date: daysAgoInUtc(10),
         sell_date: todayInTimezone('UTC'),
+        is_sold: true,
       }),
     ])
     // Sold holdings sit in a collapsed section until it is opened.
