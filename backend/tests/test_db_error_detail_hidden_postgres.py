@@ -71,9 +71,10 @@ def _assert_logged(caplog: pytest.LogCaptureFixture) -> None:
         {"color": "#12345678"},
         {"name": "n" * 256},
         {"target_amount": "99999999999999.00"},
-        {"currency": "BRLX"},
+        # No currency case: the fork refuses an unknown code in the schema
+        # (422), so it never reaches the database.
     ],
-    ids=["color", "name", "amount", "currency"],
+    ids=["color", "name", "amount"],
 )
 async def test_goal_create_with_a_failed_commit_gets_the_fixed_message(
     client: AsyncClient, auth_headers, caplog, overrides
