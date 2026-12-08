@@ -3,9 +3,9 @@
 Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.com/securo-finance/securo) desde que a fork parou de fazer merge do upstream (2026-11-27). Cada item é trazido à mão, por cherry-pick ou reescrita.
 
 - **Base:** último sync em `04614400` (2026-11-26, #1892).
-- **Upstream lido até:** `4bb71e0a` (2026-12-06, #2288).
+- **Upstream lido até:** `6de3d913` (2026-12-07, #2333).
 - **Fora da lista:** o que só serve para instância gerenciada (operator, quotas, limite de módulos, assistente por workspace, trava de configurações, link de assinatura e o ADR de quotas).
-- **Commits:** 208 (43 features, 150 fixes e perfs, 15 outros).
+- **Commits:** 233 (47 features, 169 fixes e perfs, 17 outros).
 
 ## Legenda
 
@@ -58,6 +58,7 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | Histórico de metas | Gráficos da evolução de cada meta | [#1842](https://github.com/securo-finance/securo/pull/1842) | `48087ae7` | 🟢 Limpo | ⬜ |
 | Sugerir regra após categorizar | Depois de uma categorização rápida no dashboard, oferece criar uma regra | [#2133](https://github.com/securo-finance/securo/pull/2133) | `8e2a196a` | 🟡 Leve | ⬜ |
 | Conta no painel de transações | Cada linha do widget de transações do dashboard mostra a conta | [#2206](https://github.com/securo-finance/securo/pull/2206) | `f15dfc13` | 🟡 Leve | ⬜ |
+| Metas de quitação de dívida | Meta que parte de um saldo negativo e chega a zero | [#2074](https://github.com/securo-finance/securo/pull/2074) | `3b473347` | 🟠 Médio | ⬜ |
 
 ### Recorrentes, regras e categorias
 
@@ -66,6 +67,8 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | Filtrar payees já usados | O dropdown da condição de payee esconde os que já estão na regra | [#2062](https://github.com/securo-finance/securo/pull/2062) | `1e301d33` | 🟡 Leve | ⬜ |
 | Assinaturas e hábitos no cartão | Detecta assinaturas e gastos recorrentes nas cobranças do cartão | [#2141](https://github.com/securo-finance/securo/pull/2141) | `5f073d16` | 🟢 Limpo | ⬜ |
 | Cor em hex/RGB | Digitar a cor da categoria ou do grupo em hex ou RGB | [#2274](https://github.com/securo-finance/securo/pull/2274) | `76f3c78f` | 🟡 Leve | ⬜ |
+| Agente categoriza o que as regras não pegaram | Um agente categoriza as transações que nenhuma regra classificou | [#2332](https://github.com/securo-finance/securo/pull/2332) | `1553ce2e` | 🔴 Pesado | ⬜ |
+| Recorrentes criados na chegada das transações | Cria o recorrente detectado quando as transações chegam, sem esperar a revisão | [#2331](https://github.com/securo-finance/securo/pull/2331) | `c7d57b4d` | 🟠 Médio | ⬜ |
 
 ### Câmbio, moedas e idiomas
 
@@ -84,6 +87,7 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | Info do token de acesso | `GET /api/auth/token-info` devolve o workspace e os escopos do token | [#1998](https://github.com/securo-finance/securo/pull/1998) | `e6436bc4` | 🟢 Limpo | ⬜ |
 | Webhook da Pluggy | Recebe eventos da Pluggy (env `PLUGGY_WEBHOOK_SECRET`) em vez de esperar o polling | [#2211](https://github.com/securo-finance/securo/pull/2211) | `75146161` | 🟠 Médio | ⬜ |
 | Imagens no README do plugin | Renderiza imagens do README a partir do repo do plugin, no commit fixado | [#2272](https://github.com/securo-finance/securo/pull/2272) | `a743e97d` | 🟢 Limpo | ⬜ |
+| Propostas de ativos pelo MCP | O agente propõe criar ou editar ativos manuais, e o usuário confirma no card | [#1929](https://github.com/securo-finance/securo/pull/1929) | `87b3caae` | 🟠 Médio | ⬜ |
 
 ### Agentes, chat e onboarding
 
@@ -150,6 +154,11 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | keep a holding with a future sale date held until that day | assets | [#2181](https://github.com/securo-finance/securo/pull/2181) | `53886d4b` | 🔴 Pesado | ✅ lote 4 |
 | end the portfolio trend chart today | assets | [#2262](https://github.com/securo-finance/securo/pull/2262) | `c77d66e5` | 🟠 Médio | ✅ lote 4 |
 | leave an asset out of the portfolio total from its sale day | assets | [#2266](https://github.com/securo-finance/securo/pull/2266) | `81c2d723` | 🟠 Médio | ✅ lote 4 |
+| show a holding's trades in its value history | assets | [#2290](https://github.com/securo-finance/securo/pull/2290) | `1bd4d5e9` | 🟢 Limpo | ⬜ |
+| refuse a currency the instance does not support | assets | [#2313](https://github.com/securo-finance/securo/pull/2313) | `099292e4` | 🟠 Médio | ⬜ |
+| keep an opened holding's detail inside the card on a phone | assets | [#2314](https://github.com/securo-finance/securo/pull/2314) | `1eecb899` | 🟡 Leve | ⬜ |
+| keep growth rules accruing past a future valuation | assets | [#2319](https://github.com/securo-finance/securo/pull/2319) | `91181c70` | 🟡 Leve | ⬜ |
+| leave future valuations out of the wallet rollup | assets | [#2299](https://github.com/securo-finance/securo/pull/2299) | `49fd6351` | 🟢 Limpo | ⬜ |
 
 ### Transações, contas e cartão
 
@@ -169,6 +178,7 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | read the shared split rows by key in the summary correction | transactions | [#2174](https://github.com/securo-finance/securo/pull/2174) | `673c71b4` | 🟡 Leve | ⏭️ depende de #1881 (RLS) |
 | round a half-counted anchor's share once | reimbursements | [#2224](https://github.com/securo-finance/securo/pull/2224) | `831fac1d` | 🟡 Leve | ⏭️ depende de #1776 (reembolsos vinculados) |
 | keep purchases made after the close off the closed bill | credit-cards | [#2242](https://github.com/securo-finance/securo/pull/2242) | `27fb292e` | 🟡 Leve | ✅ lote 1 |
+| refresh the unread count with the review queue | transactions | [#2297](https://github.com/securo-finance/securo/pull/2297) | `23642f23` | 🟢 Limpo | ⬜ |
 
 ### Dashboard, relatórios, forecast, orçamentos e metas
 
@@ -203,6 +213,10 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | keep the name and full amount in a narrow suggestion row | budgets | [#2283](https://github.com/securo-finance/securo/pull/2283) | `50d693e1` | 🟡 Leve | ✅ lote 1 |
 | name the short presets and controls in styled hints | reports | [#2285](https://github.com/securo-finance/securo/pull/2285) | `2fc774c9` | 🟠 Médio | ✅ lote 3 |
 | wrap the money map header and legend on narrow screens | reports | [#2294](https://github.com/securo-finance/securo/pull/2294) | `1c735590` | 🟡 Leve | ✅ lote 1 |
+| keep a long headline value and its change inside the card on a phone | reports | [#2302](https://github.com/securo-finance/securo/pull/2302) | `106247a3` | 🟢 Limpo | ⬜ |
+| read a closed_at without a timezone as UTC | dashboard | [#2308](https://github.com/securo-finance/securo/pull/2308) | `fbde02bd` | 🟢 Limpo | ⬜ |
+| leave a card's later purchases out of its past debt | reports | [#2311](https://github.com/securo-finance/securo/pull/2311) | `c6464592` | 🟡 Leve | ⬜ |
+| keep an old purchase's installments in its card's past debt | reports | [#2334](https://github.com/securo-finance/securo/pull/2334) | `fe95949a` | 🟠 Médio | ⬜ |
 
 ### Recorrentes, regras e categorias
 
@@ -217,6 +231,9 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | start a new category with its group's color | categories | [#2273](https://github.com/securo-finance/securo/pull/2273) | `3b38657e` | 🟡 Leve | ✅ lote 1 |
 | accept only #rgb or #rrggbb as a category or group color | categories | [#2284](https://github.com/securo-finance/securo/pull/2284) | `1ba22105` | 🟠 Médio | ✅ lote 3 |
 | turn rules on and off with a switch | rules | [#2288](https://github.com/securo-finance/securo/pull/2288) | `4bb71e0a` | 🟠 Médio | ✅ lote 3 |
+| refuse an explicit null on required fields of an update | categories | [#2300](https://github.com/securo-finance/securo/pull/2300) | `85a0b2eb` | 🟢 Limpo | ⬜ |
+| stamp and resolve canonical source_key on system defaults | categories | [#2069](https://github.com/securo-finance/securo/pull/2069) | `77ae8c05` | 🟢 Limpo | ⬜ |
+| count only detected items in the month summary when filtered | recurring | [#2343](https://github.com/securo-finance/securo/pull/2343) | `9326acff` | 🟡 Leve | ⬜ |
 
 ### Câmbio, moedas e idiomas
 
@@ -254,6 +271,10 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | read Nubank Pix names from OFX memos and match rows to their synced copy | import | [#2237](https://github.com/securo-finance/securo/pull/2237) | `f3a863ce` | 🟡 Leve | ✅ lote 1 |
 | match Nubank card charges to their Open Finance rows | import | [#2267](https://github.com/securo-finance/securo/pull/2267) | `156fd5a7` | 🟠 Médio | ✅ lote 2 |
 | smooth the first bank connection on a hosted instance | connections | [#2282](https://github.com/securo-finance/securo/pull/2282) | `e17413e7` | 🟠 Médio | ⬜ |
+| move fingerprint ids to the new uid when an account is rebound | enable-banking | [#2199](https://github.com/securo-finance/securo/pull/2199) | `daef9907` | 🟡 Leve | ⬜ |
+| rewrite OFX headers that spell UTF-8 another way | import | [#2340](https://github.com/securo-finance/securo/pull/2340) | `352b4875` | 🟢 Limpo | ⬜ |
+| take no row among exact candidates naming different purchases | import | [#2270](https://github.com/securo-finance/securo/pull/2270) | `faff4679` | 🟢 Limpo | ⬜ |
+| let the sign decide the direction of card entries | pluggy | [#2333](https://github.com/securo-finance/securo/pull/2333) | `6de3d913` | 🟢 Limpo | ⬜ |
 
 ### Agentes, chat e onboarding
 
@@ -269,6 +290,8 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | open a link the browser resolves to another site in a new tab | chat | [#2240](https://github.com/securo-finance/securo/pull/2240) | `1e8da6f7` | 🟠 Médio | ⬜ |
 | release the workspace lock when tool initialization loses the claim | agents | [#2245](https://github.com/securo-finance/securo/pull/2245) | `1673dbc9` | 🟢 Limpo | ✅ lote 1 |
 | free-text box only when the workspace has an assistant | onboarding | [#2243](https://github.com/securo-finance/securo/pull/2243) | `007522b8` | 🟠 Médio | ⬜ |
+| keep one-off requests out of memory and skip the KB after web answers | agents | [#2295](https://github.com/securo-finance/securo/pull/2295) | `0f37f2b7` | 🟡 Leve | ⏭️ depende de #2213 (memória dos agentes) |
+| open the bank picker from Connect my bank on first run | onboarding | [#2310](https://github.com/securo-finance/securo/pull/2310) | `bfefbcbd` | 🔴 Pesado | ⏭️ depende de #2212 (onboarding por conversa) |
 
 ### Workspaces, auth, admin e grupos
 
@@ -333,3 +356,5 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | ci(fast-lane): exempt only text and images under docs/ | [#2247](https://github.com/securo-finance/securo/pull/2247) | `22aab903` | ⚪ Ignorar | ⬜ |
 | chore(deps): update github actions (non-major) | [#2053](https://github.com/securo-finance/securo/pull/2053) | `675745e5` | 🟡 Leve | ⬜ |
 | test(fx): clean the shared database before the dated rate book tests | [#2263](https://github.com/securo-finance/securo/pull/2263) | `61ed6e21` | 🟡 Leve | ⬜ |
+| docs: keep interface conventions in a guide (ADR 0075) | [#2287](https://github.com/securo-finance/securo/pull/2287) | `9869c3df` | 🟢 Limpo | ⬜ |
+| docs(readme): keep each optional capability to what it is and how to turn it on | [#2336](https://github.com/securo-finance/securo/pull/2336) | `660dbaab` | 🟡 Leve | ⬜ |
