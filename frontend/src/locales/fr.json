@@ -1372,6 +1372,7 @@
     "syncDone": "Synchronisation terminée",
     "syncRateLimited": "Limite journalier de la banque atteint, aucune donnée nouvelle n'a été récupérée. Réessayez plus tard.",
     "syncPartial": "Certains comptes ont été mis à jour, mais la limite journalière de la banque a été atteinte pour les autres. Ils seront réessayés plus tard.",
+    "syncTimedOut": "La synchronisation a expiré en attendant une réponse. Elle peut encore se terminer en arrière-plan — actualisez dans un instant pour vérifier.",
     "syncError": "Échec de la synchronisation",
     "syncFailure": {
       "failedAt": "La dernière synchronisation a échoué le {{when}}.",
@@ -1538,7 +1539,9 @@
     "syncAssetsHint": "Lorsqu'il est désactivé, cette connexion synchronise les comptes et transactions mais ne touche pas aux positions d'investissement du fournisseur.",
     "initialSyncSettings": "Options de synchronisation",
     "initialSyncSettingsDesc": "Choisissez ce que Securo doit importer avant d'ouvrir le connecteur.",
-    "continueToConnector": "Continuer vers le connecteur"
+    "continueToConnector": "Continuer vers le connecteur",
+    "providerFailed": "Le fournisseur bancaire n'a pas pu traiter la demande. Réessayez dans un instant.",
+    "syncFailed": "La synchronisation a échoué. Réessayez dans un instant."
   },
   "settings": {
     "rules": "Règles",
@@ -3187,7 +3190,8 @@
       "empty": "Choisissez un agent et commencez une conversation avec vos données financières.",
       "openAgents": "Aller aux agents",
       "noConversations": "Aucune conversation pour l'instant.",
-      "backToChat": "Retour au chat"
+      "backToChat": "Retour au chat",
+      "unknownError": "Un problème est survenu pendant la réponse. Réessayez."
     },
     "form": {
       "createTitle": "Nouvel agent",

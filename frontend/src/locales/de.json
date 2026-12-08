@@ -1367,6 +1367,7 @@
     "syncDone": "Synchronisierung abgeschlossen",
     "syncRateLimited": "Tägliches Banklimit erreicht, es wurden keine neuen Daten geladen. Bitte später erneut versuchen.",
     "syncPartial": "Einige Konten wurden aktualisiert, für die übrigen wurde jedoch das tägliche Banklimit erreicht. Sie werden später erneut versucht.",
+    "syncTimedOut": "Zeitüberschreitung beim Warten auf die Antwort. Die Synchronisierung wird möglicherweise im Hintergrund abgeschlossen – aktualisieren Sie die Seite gleich noch einmal.",
     "syncError": "Synchronisierung fehlgeschlagen",
     "syncFailure": {
       "failedAt": "Letzte Synchronisierung am {{when}} fehlgeschlagen.",
@@ -1533,7 +1534,9 @@
     "syncAssetsHint": "Wenn deaktiviert, synchronisiert diese Verbindung Konten und Transaktionen, lässt aber Investment-Bestände des Anbieters unverändert.",
     "initialSyncSettings": "Synchronisierungsoptionen",
     "initialSyncSettingsDesc": "Wähle aus, was Securo importieren soll, bevor der Connector geöffnet wird.",
-    "continueToConnector": "Weiter zum Connector"
+    "continueToConnector": "Weiter zum Connector",
+    "providerFailed": "Der Bankanbieter konnte die Anfrage nicht abschließen. Versuchen Sie es gleich noch einmal.",
+    "syncFailed": "Die Synchronisierung ist fehlgeschlagen. Versuchen Sie es gleich noch einmal."
   },
   "settings": {
     "rules": "Regeln",
@@ -3173,7 +3176,8 @@
       "empty": "Wähle einen Agenten und starte ein Gespräch über deine Finanzdaten.",
       "openAgents": "Gehe zu Agenten",
       "noConversations": "Noch keine Konversationen.",
-      "backToChat": "Zurück zum Chat"
+      "backToChat": "Zurück zum Chat",
+      "unknownError": "Beim Antworten ist etwas schiefgelaufen. Versuche es erneut."
     },
     "form": {
       "createTitle": "Neuer Agent",

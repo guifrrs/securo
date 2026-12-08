@@ -13,6 +13,20 @@ x-backend-env: &backend-env
   # an existing install, run ALTER USER postgres PASSWORD '...' in `db` first.
   # It is part of a URL, so use URL-safe characters (openssl rand -hex 24).
   DATABASE_URL: postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/securo
+  # Connections the API keeps open and the extra ones a burst may open. Raise
+  # both with the database's max_connections when many people share the
+  # instance; the defaults are in backend/app/core/config.py (#1901).
+  DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
+  DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}
+  # Plan each query with the values of the call that runs it, which keeps
+  # reports on a large history fast. Set it to false to keep the server's own
+  # plan_cache_mode, which is what an instance behind a connection pooler that
+  # refuses the parameter needs (#584).
+  DB_FORCE_CUSTOM_PLANS: ${DB_FORCE_CUSTOM_PLANS:-true}
+  # The API turns JIT off on its own connections too, so a database created
+  # before the `db` service started with jit=off does not compile the larger
+  # plans (#663). Same variable as the database's.
+  DB_JIT: ${DB_JIT:-off}
   # Optional. Left empty, Securo generates a unique key on first start and
   # keeps it in the database. Set one (openssl rand -hex 32) to manage it yourself.
   SECRET_KEY: ${SECRET_KEY:-}

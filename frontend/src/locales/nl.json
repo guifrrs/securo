@@ -1367,6 +1367,7 @@
     "syncDone": "Synchronisatie voltooid",
     "syncRateLimited": "Dagelijks banklimiet bereikt, er is geen nieuwe data opgehaald. Probeer het later opnieuw.",
     "syncPartial": "Sommige rekeningen zijn bijgewerkt, maar voor de andere is het dagelijkse banklimiet bereikt. Die worden later opnieuw geprobeerd.",
+    "syncTimedOut": "De synchronisatie kreeg geen tijdige reactie. Mogelijk wordt deze op de achtergrond nog afgerond — ververs over een moment om te controleren.",
     "syncError": "Synchronisatie mislukt",
     "syncFailure": {
       "failedAt": "Laatste synchronisatie mislukt op {{when}}.",
@@ -1534,7 +1535,9 @@
     "syncAssetsHint": "Indien uitgeschakeld, synchroniseert deze verbinding accounts en transacties, maar laat de investeringen van de provider onaangeroerd.",
     "initialSyncSettings": "Synchronisatie-opties",
     "initialSyncSettingsDesc": "Kies wat Securo moet importeren voordat u de connector opent.",
-    "continueToConnector": "Ga verder naar de connector"
+    "continueToConnector": "Ga verder naar de connector",
+    "providerFailed": "De bankprovider kon het verzoek niet afronden. Probeer het zo opnieuw.",
+    "syncFailed": "De synchronisatie is mislukt. Probeer het zo opnieuw."
   },
   "settings": {
     "rules": "Regels",
@@ -3174,7 +3177,8 @@
       "empty": "Kies een makelaar en ga een gesprek aan met uw financiële gegevens.",
       "openAgents": "Ga naar Agents",
       "noConversations": "Nog geen gesprekken.",
-      "backToChat": "Terug naar chat"
+      "backToChat": "Terug naar chat",
+      "unknownError": "Er ging iets mis bij het antwoorden. Probeer het opnieuw."
     },
     "form": {
       "createTitle": "Nieuwe agent",

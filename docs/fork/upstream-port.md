@@ -25,6 +25,7 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 - **Lote 2** (2026-12-06): câmbio e Pluggy. Entraram o #1995 (conversões arredondadas half-up e com limite), o #2159 que dependia dele, o #2123 (payees de transferência Pluggy por CPF/CNPJ), o #2236 que dependia dele e o #2267 (cobranças do cartão Nubank casadas com o Open Finance). O teste half-up de recorrentes tirado no lote 1 voltou. #1952 e #1989 (valores de ativo acima de 1 bilhão) ficaram ⏭️.
 - **Lote 3** (2026-12-06): transações, metas, categorias e regras. Entraram os drill-downs do dashboard que somam igual ao card (#2128), o escopo ao apagar parcelas sincronizadas (#2059), as recusas de metas traduzidas (#2223, com o tratamento de erro do `create_goal` vindo do #2182), só debit/credit como tipo de transação (#2238, sem a parte de reembolsos), a validação de cor de categoria (#2284, só o backend; o campo da tela vem com a feature #2274), as dicas estilizadas (#2285, que o switch usa) e o switch das regras (#2288). Os dois fixes de gráfico de metas ficaram ⏭️ esperando a feature #1842.
 - **Lote 4** (2026-12-06): ativos. Entraram o fechamento de preço compartilhado entre workspaces no refresh agendado (#1939, sem o laço por workspace do RLS), a venda com data futura que mantém o ativo até o dia (#2181, aplicado no `_apply_growth_rules` do fork), o gráfico de tendência que termina hoje (#2262) e o ativo fora do total a partir do dia da venda (#2266). As partes da aba de performance (#1096) e dos serviços de investido/performance ficaram de fora com ela.
+- **Lote 5** (2026-12-07): perf e infra. Entraram o pool de conexões ajustável com 503 quando esgota (#1902, feature trazida porque o #1906 depende dela), o plano de cada consulta com os valores da chamada (#1906), a conexão sem `plan_cache_mode` atrás de pooler (#1962, antes ⏭️), o JIT desligado nas conexões da API (#2176), o `parse_bool` do MCP com null (#2003), o dashboard em menos idas ao servidor (#2130, sem o argumento de reembolsos do #1776) e sem o reveal suspenso (#2131, antes ⏭️), o worker do PDF.js servido como JavaScript (#2145), o texto de erro do banco fora das respostas HTTP (#2182) e o timeout maior do nginx com aviso de 504 no sync manual (#2075). As partes de cota, instância gerenciada e aba de performance ficaram de fora.
 
 ## Features
 
@@ -112,7 +113,7 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 
 | Feature | O que faz | PR | Commit | Dificuldade | Status |
 |---|---|---|---|---|---|
-| Pool de conexões ajustável | Tamanho do pool por env; responde 503 quando esgota | [#1902](https://github.com/securo-finance/securo/pull/1902) | `03ffb5b3` | 🟢 Limpo | ⬜ |
+| Pool de conexões ajustável | Tamanho do pool por env; responde 503 quando esgota | [#1902](https://github.com/securo-finance/securo/pull/1902) | `03ffb5b3` | 🟢 Limpo | ✅ lote 5 |
 | Idioma da conta e tema claro | O app abre no idioma do usuário e no tema claro (mistura código de operator) | [#2088](https://github.com/securo-finance/securo/pull/2088) | `1cd90971` | 🟠 Médio | ⬜ |
 | Annotations no HTTPRoute | Helm chart | [#2064](https://github.com/securo-finance/securo/pull/2064) | `e3ab217f` | ⚪ Ignorar | ⬜ |
 
@@ -182,9 +183,9 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | count twice-monthly payroll once when a weekend payday moves | forecast | [#2024](https://github.com/securo-finance/securo/pull/2024) | `180f49a9` | 🟡 Leve | ✅ lote 1 |
 | always net reimbursements in the balance chart and hide the switch | dashboard | [#2126](https://github.com/securo-finance/securo/pull/2126) | `4a7b2d2e` | 🟡 Leve | ⏭️ depende de #1776 (reembolsos vinculados) |
 | avoid the arrow ligature in capped negative statement changes | reports | [#2124](https://github.com/securo-finance/securo/pull/2124) | `4a8c6e19` | 🟢 Limpo | ✅ lote 1 |
-| perf: load the signed-in dashboard in fewer round trips | dashboard | [#2130](https://github.com/securo-finance/securo/pull/2130) | `eea3a329` | 🟠 Médio | ⬜ |
+| perf: load the signed-in dashboard in fewer round trips | dashboard | [#2130](https://github.com/securo-finance/securo/pull/2130) | `eea3a329` | 🟠 Médio | ✅ lote 5 |
 | make the income, expense and category drill-downs add up to their card | dashboard | [#2128](https://github.com/securo-finance/securo/pull/2128) | `0e020d1a` | 🟠 Médio | ✅ lote 3 |
-| perf: render the preloaded dashboard without a suspended reveal | dashboard | [#2131](https://github.com/securo-finance/securo/pull/2131) | `c2a23bd5` | 🟡 Leve | ⏭️ depende de #2130 (dashboard em menos idas ao servidor) |
+| perf: render the preloaded dashboard without a suspended reveal | dashboard | [#2131](https://github.com/securo-finance/securo/pull/2131) | `c2a23bd5` | 🟡 Leve | ✅ lote 5 |
 | group a merchant's charges across spacing and punctuation | forecast | [#2135](https://github.com/securo-finance/securo/pull/2135) | `f405f846` | 🟢 Limpo | ✅ lote 1 |
 | recognise a twice-monthly payroll whose halves differ | forecast | [#2168](https://github.com/securo-finance/securo/pull/2168) | `ecf329a9` | 🟡 Leve | ✅ lote 1 |
 | list only the counted part of a split row in the Expenses drill-down | dashboard | [#2146](https://github.com/securo-finance/securo/pull/2146) | `8653543f` | 🟡 Leve | ✅ lote 1 |
@@ -239,7 +240,7 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | drop ING's SEPA key prefix from synced descriptions | enable-banking | [#1910](https://github.com/securo-finance/securo/pull/1910) | `9e6950ef` | 🟢 Limpo | ✅ lote 1 |
 | settle a pending row stored with ING's SEPA prefix | sync | [#1954](https://github.com/securo-finance/securo/pull/1954) | `cc679c94` | 🟡 Leve | ✅ lote 1 |
 | exclude opening_balance rows by default in aggregate and expose include_opening_balance | mcp | [#1999](https://github.com/securo-finance/securo/pull/1999) | `f47b9f69` | 🟢 Limpo | ✅ lote 1 |
-| fall back to default when parse_bool receives explicit null | mcp | [#2003](https://github.com/securo-finance/securo/pull/2003) | `4a6b9921` | 🟠 Médio | ⬜ |
+| fall back to default when parse_bool receives explicit null | mcp | [#2003](https://github.com/securo-finance/securo/pull/2003) | `4a6b9921` | 🟠 Médio | ✅ lote 5 |
 | probe runner reachability and return 503 when unavailable | plugins | [#1994](https://github.com/securo-finance/securo/pull/1994) | `71b8fba0` | 🟡 Leve | ✅ lote 1 |
 | date an Enable Banking entry by its value date before booking | sync | [#1868](https://github.com/securo-finance/securo/pull/1868) | `3d1f4f13` | 🟡 Leve | ✅ lote 1 |
 | read a card kept as another type as that type | enable-banking | [#2033](https://github.com/securo-finance/securo/pull/2033) | `633049f4` | 🟡 Leve | ✅ lote 1 |
@@ -249,7 +250,7 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | resolve Pluggy transfer payees by tax id | pluggy | [#2123](https://github.com/securo-finance/securo/pull/2123) | `4e9a45b3` | 🟠 Médio | ✅ lote 2 |
 | leave a new connection's routines to the schedule when its integration syncs | plugins | [#2189](https://github.com/securo-finance/securo/pull/2189) | `64fcdae7` | 🟢 Limpo | ✅ lote 1 |
 | treat transfers between different people as income or expense | pluggy | [#2236](https://github.com/securo-finance/securo/pull/2236) | `e97296f4` | 🟡 Leve | ✅ lote 2 |
-| extend nginx timeout and handle 504 on manual sync | connections | [#2075](https://github.com/securo-finance/securo/pull/2075) | `c04b5943` | 🟠 Médio | ⬜ |
+| extend nginx timeout and handle 504 on manual sync | connections | [#2075](https://github.com/securo-finance/securo/pull/2075) | `c04b5943` | 🟠 Médio | ✅ lote 5 |
 | read Nubank Pix names from OFX memos and match rows to their synced copy | import | [#2237](https://github.com/securo-finance/securo/pull/2237) | `f3a863ce` | 🟡 Leve | ✅ lote 1 |
 | match Nubank card charges to their Open Finance rows | import | [#2267](https://github.com/securo-finance/securo/pull/2267) | `156fd5a7` | 🟠 Médio | ✅ lote 2 |
 | smooth the first bank connection on a hosted instance | connections | [#2282](https://github.com/securo-finance/securo/pull/2282) | `e17413e7` | 🟠 Médio | ⬜ |
@@ -288,7 +289,7 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | managed instance invitees get no workspace of their own | workspaces | [#2125](https://github.com/securo-finance/securo/pull/2125) | `5ac50e44` | 🟠 Médio | ⬜ |
 | count a converted group share in cents | groups | [#2173](https://github.com/securo-finance/securo/pull/2173) | `ceec4dd5` | 🟡 Leve | ✅ lote 1 |
 | keep the owner's classification of shared rows over the list's own scope | row-security | [#2147](https://github.com/securo-finance/securo/pull/2147) | `1735808b` | 🟠 Médio | ⬜ |
-| keep database error text out of HTTP responses | api | [#2182](https://github.com/securo-finance/securo/pull/2182) | `37fa525f` | 🟠 Médio | ⬜ |
+| keep database error text out of HTTP responses | api | [#2182](https://github.com/securo-finance/securo/pull/2182) | `37fa525f` | 🟠 Médio | ✅ lote 5 |
 | enforce suspension guards across notification, extraction, and ingest jobs | workspaces | [#2072](https://github.com/securo-finance/securo/pull/2072) | `85756a57` | 🟠 Médio | ⬜ |
 | sum group spending in the group's currency and count debits only | groups | [#2229](https://github.com/securo-finance/securo/pull/2229) | `330e563e` | 🟢 Limpo | ✅ lote 1 |
 | keep member names readable on narrow screens | workspace | [#2084](https://github.com/securo-finance/securo/pull/2084) | `5cb74f48` | 🟡 Leve | ✅ lote 1 |
@@ -300,16 +301,16 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 
 | Fix | Área | PR | Commit | Dificuldade | Status |
 |---|---|---|---|---|---|
-| perf: plan each statement with the values of its own call | db | [#1906](https://github.com/securo-finance/securo/pull/1906) | `ea156108` | 🟠 Médio | ⬜ |
-| connect without plan_cache_mode when a pooler refuses it | db | [#1962](https://github.com/securo-finance/securo/pull/1962) | `328c1901` | 🟡 Leve | ⏭️ depende de #1902 (pool de conexões) |
+| perf: plan each statement with the values of its own call | db | [#1906](https://github.com/securo-finance/securo/pull/1906) | `ea156108` | 🟠 Médio | ✅ lote 5 |
+| connect without plan_cache_mode when a pooler refuses it | db | [#1962](https://github.com/securo-finance/securo/pull/1962) | `328c1901` | 🟡 Leve | ✅ lote 5 |
 | exclude lazy-loaded locale bundles from eager SW precache | pwa | [#2008](https://github.com/securo-finance/securo/pull/2008) | `1afc0974` | 🟡 Leve | ✅ lote 1 |
 | keep provider plugin hold-expiry test dates relative to app_today | tests | [#2026](https://github.com/securo-finance/securo/pull/2026) | `47a00415` | 🟢 Limpo | ✅ lote 1 |
 | run backend and frontend containers from /app under every runtime | compose | [#2013](https://github.com/securo-finance/securo/pull/2013) | `1d7f04e0` | 🟢 Limpo | ✅ lote 1 |
 | update backend (non-major) | deps | [#2054](https://github.com/securo-finance/securo/pull/2054) | `2671461e` | 🟢 Limpo | ✅ lote 1 |
 | name the bound workspace in the FX re-stamp queries | tasks | [#2115](https://github.com/securo-finance/securo/pull/2115) | `bc17676a` | 🟠 Médio | ⬜ |
 | perf: cache hashed static assets as immutable | frontend | [#2132](https://github.com/securo-finance/securo/pull/2132) | `a4bbdcb4` | 🟢 Limpo | ✅ lote 1 |
-| serve the PDF.js module worker as JavaScript | frontend | [#2145](https://github.com/securo-finance/securo/pull/2145) | `f8c2c523` | 🟠 Médio | ⬜ |
-| perf: turn JIT off on the API's own connections | db | [#2176](https://github.com/securo-finance/securo/pull/2176) | `f5243740` | 🟠 Médio | ⬜ |
+| serve the PDF.js module worker as JavaScript | frontend | [#2145](https://github.com/securo-finance/securo/pull/2145) | `f8c2c523` | 🟠 Médio | ✅ lote 5 |
+| perf: turn JIT off on the API's own connections | db | [#2176](https://github.com/securo-finance/securo/pull/2176) | `f5243740` | 🟠 Médio | ✅ lote 5 |
 | recreate the backend pods while they mount a ReadWriteOnce claim | helm | [#2230](https://github.com/securo-finance/securo/pull/2230) | `7e92602b` | ⚪ Ignorar | ⬜ |
 | make nginx client_max_body_size configurable with 30m default | infra | [#2060](https://github.com/securo-finance/securo/pull/2060) | `2a8a6ab9` | 🟡 Leve | ✅ lote 1 |
 

@@ -1448,6 +1448,7 @@
     "syncDone": "Synchronizace dokončena",
     "syncRateLimited": "Dosáhnuto denního limitu banky, žádná nová data nebyla stažena. Zkuste to prosím později.",
     "syncPartial": "Některé účty byly aktualizovány, ale u ostatních byl dosažen denní limit banky. Zkusíme je znovu později.",
+    "syncTimedOut": "Synchronizace vypršela při čekání na odpověď. Může se ještě dokončit na pozadí — zkuste stránku za chvíli obnovit.",
     "syncError": "Synchronizace selhala",
     "syncFailure": {
       "failedAt": "Poslední synchronizace selhala {{when}}.",
@@ -1618,7 +1619,9 @@
     "syncAssetsHint": "Pokud je vypnuto, propojení synchronizuje účty a transakce, ale investiční pozice od poskytovatele nechá beze změny.",
     "initialSyncSettings": "Možnosti synchronizace",
     "initialSyncSettingsDesc": "Vyberte, co má Securo importovat, než otevřete konektor.",
-    "continueToConnector": "Pokračovat ke konektoru"
+    "continueToConnector": "Pokračovat ke konektoru",
+    "providerFailed": "Bankovní poskytovatel nemohl požadavek dokončit. Zkuste to za chvíli znovu.",
+    "syncFailed": "Synchronizace selhala. Zkuste to za chvíli znovu."
   },
   "settings": {
     "rules": "Pravidla",
@@ -3354,7 +3357,8 @@
       "empty": "Vyberte si agenta a začněte konverzaci se svými finančními daty.",
       "openAgents": "Přejít na agenty",
       "noConversations": "Zatím žádné konverzace.",
-      "backToChat": "Zpět na chat"
+      "backToChat": "Zpět na chat",
+      "unknownError": "Při odpovídání se něco pokazilo. Zkuste to znovu."
     },
     "form": {
       "createTitle": "Nový agent",
