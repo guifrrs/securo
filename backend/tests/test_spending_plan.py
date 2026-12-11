@@ -499,18 +499,21 @@ async def test_accrual_mode_spends_card_charges_on_the_bill_due_date(
 
 
 @pytest.mark.asyncio
-async def test_cash_mode_spends_card_charges_on_the_purchase_date(
+async def test_cash_mode_also_spends_card_charges_on_the_bill_due_date(
     session: AsyncSession, test_user, test_workspace
 ):
+    # Cash mode dates purchases for budgets; the money still leaves on the due date.
     await set_app_setting(session, "credit_card_accounting_mode", "cash")
-    await _card_world(session, test_user.id, test_workspace.id)
+    purchase_due, subscription_due = await _card_world(session, test_user.id, test_workspace.id)
     today = app_today()
 
     timeline = await get_timeline(session, test_workspace.id, test_user.id, Decimal("0"))
     balance = {p.date: p.balance for p in timeline.points}
 
-    assert balance[today] == 2500.0
-    assert balance[today + timedelta(days=3)] == 2400.0
+    assert balance[today] == 3000.0
+    assert balance[today + timedelta(days=3)] == 3000.0
+    assert balance[purchase_due - timedelta(days=1)] == 3000.0
+    assert balance[purchase_due] == (2400.0 if subscription_due == purchase_due else 2500.0)
 
 
 @pytest.mark.asyncio
