@@ -24,7 +24,6 @@ from app.models.category import Category
 from app.models.recurring_transaction import RecurringTransaction
 from app.models.transaction import Transaction
 from app.schemas.transaction_calendar import TransactionCalendarItem
-from app.services.admin_service import get_credit_card_accounting_mode
 from app.services.credit_card_service import compute_effective_date
 from app.services.dashboard_service import (
     _balance_at,
@@ -157,11 +156,12 @@ async def load_projection_base(
             account_name=item.account_name,
         ))
 
-    if await get_credit_card_accounting_mode(session) == "accrual":
-        seed += await _move_card_charges_to_due_dates(
-            session, workspace_id, primary_currency, start, end, account_ids, deltas,
-            recurring_items, cards, events,
-        )
+    # Whatever the accounting mode (which only says which month a purchase
+    # counts in), a card purchase leaves the money on its bill's due date.
+    seed += await _move_card_charges_to_due_dates(
+        session, workspace_id, primary_currency, start, end, account_ids, deltas,
+        recurring_items, cards, events,
+    )
 
     return ProjectionBase(
         start=start,
@@ -251,9 +251,9 @@ async def _move_card_charges_to_due_dates(
 ) -> float:
     """Re-date card charges from their purchase date to their bill's due date.
 
-    The app's accrual mode (Settings) says a card purchase reaches the money
-    when its bill is due, and the dashboard already buckets it that way. The
-    walk is built from purchase dates, so this moves each card charge that
+    A card purchase reaches the money when its bill is due, in either
+    accounting mode: the mode only picks the month a purchase counts in for
+    budgets and reports. The walk is built from purchase dates, so this moves each card charge that
     crosses into or within ``[start, end)``: out of the seed or its purchase
     day, into its due day. Real rows carry their due date in
     ``effective_date`` (cycle math, the bank's bill, or a manual override);
