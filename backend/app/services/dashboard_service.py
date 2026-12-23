@@ -43,6 +43,7 @@ from app.services.credit_card_service import compute_effective_date
 from app.services.recurring_transaction_service import get_occurrences_in_range
 from app.services.asset_service import get_asset_values_at
 from app.services.fx_rate_service import RateBook, _resolve_rate, convert
+from app.services.loan_schedule import add_months
 from app.services.viewer_currency import viewer_currency
 from app.models.user import User
 
@@ -266,6 +267,7 @@ async def _get_forecast_transactions(
     account_ids: Optional[list[uuid.UUID]] = None,
     range_date_col=None,
     future_date_col=None,
+    where=(),
 ) -> list[Transaction]:
     """Return real rows that belong to the forecast, not the current balance.
 
@@ -276,7 +278,8 @@ async def _get_forecast_transactions(
 
     ``range_date_col`` controls period attribution. ``future_date_col`` may
     keep actual-versus-forecast classification on the movement date when those
-    timelines differ.
+    timelines differ. ``where`` narrows the rows in the query, before they are
+    loaded.
     """
     if account_ids is not None and len(account_ids) == 0:
         return []
@@ -298,6 +301,7 @@ async def _get_forecast_transactions(
                 Transaction.status == "pending",
                 future_date > today,
             ),
+            *where,
         )
         .options(
             selectinload(Transaction.account),
@@ -401,6 +405,9 @@ async def get_summary(
     # same cutoff, so they are summed in one pass (issue #697). Cash vs
     # investment *accounts* (issue #959) are typed so the UI never labels
     # brokerage cash as "available"; net worth still includes both + assets.
+    open_accounts = await _get_open_accounts(
+        session, workspace_id, account_ids, closed_after=cutoff
+    )
     balances = await _balances_by_currency_for_types(
         session, workspace_id, cutoff, account_ids,
         {
@@ -409,6 +416,7 @@ async def get_summary(
             "investment": _INVESTMENT_ACCOUNT_TYPES,
         },
         open_on_cutoff=True,
+        accounts=open_accounts,
     )
     total_balance = balances["total"]
     projected_balance = dict(total_balance)
@@ -420,6 +428,16 @@ async def get_summary(
     # pending backlog land on a month that is already history.
     if month_end > cutoff and month_end > today:
         projection_start = cutoff + timedelta(days=1)
+        # A card's provider balance already holds its future installments.
+        # The projection moves them out of the start and applies each one on
+        # its own date below, so none is counted twice and the month shows
+        # only the installments it bills.
+        for currency, unbilled in (await _unbilled_installments_by_currency(
+            session,
+            [a for a in open_accounts if _open_on(a, cutoff) and not a.is_closed],
+            cutoff,
+        )).items():
+            projected_balance[currency] = projected_balance.get(currency, 0.0) - unbilled
         balance_projections = await _get_recurring_projections(
             session,
             workspace_id,
@@ -1524,6 +1542,260 @@ def _open_on(account: Account, cutoff: date) -> bool:
     )
 
 
+def _holds_future_installments(account: Account) -> bool:
+    """Whether a connected account's provider balance holds its future installments.
+
+    A connected card that publishes its credit limit reports its debt as the
+    limit in use, which already holds the installments dated after today (the
+    reading the available credit makes of it, issue #1185). A card whose debt
+    is derived from its bills (no limit published, issue #1254) leaves them
+    out, and so does every other account type.
+    """
+    return bool(
+        account.connection_id
+        and account.type == "credit_card"
+        and account.credit_limit is not None
+    )
+
+
+def _series_purchase_date(
+    row_date: date, purchase_date: date, installment_number: Optional[int]
+) -> date:
+    """When the purchase behind an installment was made.
+
+    Providers do not always repeat the purchase date on every installment:
+    some send each later installment's own date in its place. The row's date
+    moved back by the installments before it says when the series began, and
+    is taken only when it falls in an earlier month than the stored date.
+    Within the same month the stored date wins: a series bought on the 29th
+    to 31st has installments clamped to a shorter month's last day, which
+    would otherwise move the purchase back a day or more and spread one
+    purchase over several days.
+    """
+    if installment_number and installment_number > 1:
+        try:
+            inferred = add_months(row_date, -(installment_number - 1))
+        except (ValueError, OverflowError):
+            # A number no real series reaches would date the purchase before
+            # year 1: keep the date the provider sent.
+            return purchase_date
+        if (inferred.year, inferred.month) < (purchase_date.year, purchase_date.month):
+            return inferred
+    return purchase_date
+
+
+def _held_installment_clause():
+    """The rows a provider balance holds from the day of their purchase: the
+    installments the provider sent (``source == "sync"``) that say which
+    purchase they belong to, on an account ``_holds_future_installments``
+    names. The query must join ``Account``."""
+    return and_(
+        Account.connection_id.is_not(None),
+        Account.type == "credit_card",
+        Account.credit_limit.is_not(None),
+        Transaction.source == "sync",
+        Transaction.installment_purchase_date.is_not(None),
+    )
+
+
+def _is_held_installment(tx: Transaction) -> bool:
+    """``_held_installment_clause`` for a loaded row (its ``account`` loaded).
+
+    Such a row is in a walk's starting point or purchase effects from the day
+    of its purchase, so a forecast that adds rows on their own date skips it
+    in the balance, while still listing it."""
+    return bool(
+        tx.account is not None
+        and _holds_future_installments(tx.account)
+        and tx.source == "sync"
+        and tx.installment_purchase_date is not None
+    )
+
+
+def _installment_purchased_on(
+    row_date: date, purchase_date: date, number: Optional[int], today: date
+) -> date:
+    """The day an installment became debt in its provider balance: its
+    series' purchase, never later than the row itself or today."""
+    return min(_series_purchase_date(row_date, purchase_date, number), row_date, today)
+
+
+async def _held_installments(
+    session: AsyncSession, accounts: list[Account], after: date
+) -> dict[uuid.UUID, list[tuple[date, date, bool, float]]]:
+    """Per account, the installments its provider balance holds that a
+    snapshot on or after ``after`` may have to move, each as (row date,
+    purchase date, pending, signed amount in the account's currency).
+
+    Only accounts for which ``_holds_future_installments`` is true, and only
+    rows the provider sent that say which purchase they belong to: a row
+    without a purchase date counts on its own date, as before (#1554), and a
+    series entered by hand is not in the provider's balance. A posted row
+    dated on or before ``after`` is already where it belongs in every such
+    snapshot, so it is not read. Ignored rows and rows in an ignored category
+    stay out, as everywhere else in a balance.
+    """
+    ids = [a.id for a in accounts if _holds_future_installments(a)]
+    if not ids:
+        return {}
+    today = app_today()
+    rows = await session.execute(
+        select(
+            Transaction.account_id,
+            Transaction.date,
+            Transaction.installment_purchase_date,
+            Transaction.installment_number,
+            Transaction.status,
+            signed_amount_expr(Account.currency),
+        )
+        .join(Account, Transaction.account_id == Account.id)
+        .outerjoin(Category, Transaction.category_id == Category.id)
+        .where(
+            Transaction.account_id.in_(ids),
+            _held_installment_clause(),
+            or_(Transaction.date > after, Transaction.status == "pending"),
+            Transaction.is_ignored == False,
+            or_(
+                Transaction.category_id.is_(None),
+                Category.is_ignored == False,
+            ),
+        )
+    )
+    held: dict[uuid.UUID, list[tuple[date, date, bool, float]]] = {}
+    for account_id, row_date, purchase_date, number, status, signed in rows.all():
+        purchased = _installment_purchased_on(row_date, purchase_date, number, today)
+        held.setdefault(account_id, []).append(
+            (row_date, purchased, status == "pending", float(signed or 0))
+        )
+    return held
+
+
+def _held_installment_shift(
+    installments: list[tuple[date, date, bool, float]],
+    cutoff: date,
+    *,
+    today: date,
+    include_pending: bool,
+) -> float:
+    """What a past snapshot takes off the provider balance, on top of the rows
+    after it, so each installment the balance holds counts from the day of its
+    purchase (#2280).
+
+    The snapshot already takes off the rows dated after the cutoff and, when
+    posted-only, the pending ones. An installment of a purchase made after the
+    cutoff was not debt yet and comes off too; one of a purchase made on or
+    before it was, even when billed later, so it goes back in.
+    """
+    shift = 0.0
+    for row_date, purchased, pending, amount in installments:
+        taken_off = row_date <= today and (
+            row_date > cutoff or (pending and not include_pending)
+        )
+        owed = purchased <= cutoff
+        if owed and taken_off:
+            shift -= amount
+        elif not owed and not taken_off:
+            shift += amount
+    return shift
+
+
+def _held_by_provider_balance(tx: Transaction) -> bool:
+    """Whether a forecast row dated after today is already inside its
+    account's current balance (``_is_held_installment``).
+
+    A balance walk that starts from today's provider balance and applies the
+    row again on its date counts it twice; projections of income and expense
+    still list it in its own month. The rows are the ones
+    ``_future_installments`` reads.
+    """
+    return _is_held_installment(tx) and tx.date > app_today()
+
+
+def _held_by_provider_balance_expr():
+    """``_held_by_provider_balance`` as a SQL condition, for queries that read
+    columns instead of rows. The query must join ``Account``."""
+    return and_(_held_installment_clause(), Transaction.date > app_today())
+
+
+async def _future_installments(
+    session: AsyncSession, accounts: list[Account], *, infer_purchase: bool = False,
+) -> dict[uuid.UUID, list[tuple[date, float]]]:
+    """Per account, the installments dated after today that its provider balance
+    holds, each as (purchase date, signed amount in the account's currency).
+
+    The rows ``_held_by_provider_balance`` names. Status does not matter, since
+    the provider balance holds them pending or posted. Ignored rows and rows
+    in an ignored category stay out, as everywhere else in a balance. The
+    purchase date is the one the provider sent unless ``infer_purchase`` asks
+    for the series' own (``_installment_purchased_on``), which only a past
+    cutoff needs.
+    """
+    ids = [a.id for a in accounts if _holds_future_installments(a)]
+    if not ids:
+        return {}
+    today = app_today()
+    rows = await session.execute(
+        select(
+            Transaction.account_id,
+            Transaction.date,
+            Transaction.installment_purchase_date,
+            Transaction.installment_number,
+            signed_amount_expr(Account.currency),
+        )
+        .join(Account, Transaction.account_id == Account.id)
+        .outerjoin(Category, Transaction.category_id == Category.id)
+        .where(
+            Transaction.account_id.in_(ids),
+            _held_by_provider_balance_expr(),
+            Transaction.is_ignored == False,
+            or_(
+                Transaction.category_id.is_(None),
+                Category.is_ignored == False,
+            ),
+        )
+    )
+    held: dict[uuid.UUID, list[tuple[date, float]]] = {}
+    for account_id, row_date, purchase_date, number, signed in rows.all():
+        purchased = (
+            _installment_purchased_on(row_date, purchase_date, number, today)
+            if infer_purchase else purchase_date
+        )
+        held.setdefault(account_id, []).append((purchased, float(signed or 0)))
+    return held
+
+
+async def _unbilled_installments_by_currency(
+    session: AsyncSession, accounts: list[Account], cutoff: Optional[date] = None,
+) -> dict[str, float]:
+    """Per currency, the signed sum of the future installments that the
+    accounts' provider balances hold (``_future_installments``). With a past
+    ``cutoff``, only those already bought by then: the balance at that date
+    leaves the later purchases out (``_bought_after``).
+
+    A cash projection takes them out of its starting balance and applies each
+    one on its own date instead, so the line shows the month the money leaves
+    rather than carrying the whole debt from today.
+    """
+    past = cutoff is not None and cutoff < app_today()
+    currency_of = {account.id: account.currency for account in accounts}
+    totals: dict[str, float] = {}
+    for account_id, installments in (
+        await _future_installments(session, accounts, infer_purchase=past)
+    ).items():
+        currency = currency_of[account_id]
+        held = sum(amount for _, amount in installments)
+        if past:
+            held -= _bought_after(installments, cutoff)
+        totals[currency] = totals.get(currency, 0.0) + held
+    return totals
+
+
+def _bought_after(installments: list[tuple[date, float]], cutoff: date) -> float:
+    """The signed sum of the installments whose purchase came after ``cutoff``:
+    debt today's provider balance holds that did not exist on that date."""
+    return sum(amount for purchased, amount in installments if purchased > cutoff)
+
+
 async def _account_balance_at(
     session: AsyncSession,
     account: Account,
@@ -1589,6 +1861,12 @@ async def _account_balance_at(
                 )
             )
             historical -= float(pending_delta or 0)
+        # The provider balance holds each installment from its purchase
+        # (#2280), whenever it is billed.
+        installments = (await _held_installments(session, [account], cutoff)).get(account.id, [])
+        historical -= _held_installment_shift(
+            installments, cutoff, today=today, include_pending=include_pending
+        )
         return historical
     else:
         # Manual: sum signed transactions up to cutoff
@@ -1748,6 +2026,9 @@ async def _account_balances_at(
                 .group_by(Transaction.account_id)
             )
             pending = {row[0]: float(row[1] or 0) for row in rows.all()}
+        installments = (
+            await _held_installments(session, group, before_today[0]) if before_today else {}
+        )
         for account in group:
             current = float(account.balance)
             if account.type in {"credit_card", "loan"}:
@@ -1760,6 +2041,10 @@ async def _account_balances_at(
                 value = current - (delta[before_index[cutoff]] if delta else 0.0)
                 if not include_pending:
                     value -= pending.get(account.id, 0.0)
+                value -= _held_installment_shift(
+                    installments.get(account.id, []), cutoff,
+                    today=today, include_pending=include_pending,
+                )
                 balances[(account.id, cutoff)] = value
 
     return balances
@@ -1804,6 +2089,7 @@ async def _balances_by_currency_for_types(
     *,
     include_pending: bool = False,
     open_on_cutoff: bool = False,
+    accounts: Optional[list[Account]] = None,
 ) -> dict[str, dict[str, float]]:
     """``_total_balance_by_currency`` for several account-type filters at once.
 
@@ -1811,15 +2097,18 @@ async def _balances_by_currency_for_types(
     account), the same numbers a separate call per filter returns. The
     accounts are loaded and summed once for all of them: the dashboard summary
     asks for net worth, cash and investment accounts on every load, and three
-    separate passes were most of its statements (issue #697).
+    separate passes were most of its statements (issue #697). A caller that
+    already loaded them (``_get_open_accounts`` with ``closed_after=cutoff``)
+    passes ``accounts``.
     """
     if open_on_cutoff:
-        all_accounts = [
-            a for a in await _get_open_accounts(
+        if accounts is None:
+            accounts = await _get_open_accounts(
                 session, workspace_id, account_ids, closed_after=cutoff
             )
-            if _open_on(a, cutoff)
-        ]
+        all_accounts = [a for a in accounts if _open_on(a, cutoff)]
+    elif accounts is not None:
+        all_accounts = accounts
     else:
         all_accounts = await _get_open_accounts(session, workspace_id, account_ids)
     selections = {
@@ -1870,7 +2159,9 @@ async def _balances_by_currency_for_types(
 
     connected_deltas: dict[uuid.UUID, float] = {}
     connected_pending: dict[uuid.UUID, float] = {}
+    connected_installments: dict[uuid.UUID, list[tuple[date, date, bool, float]]] = {}
     if connected and cutoff < today:
+        connected_installments = await _held_installments(session, connected, cutoff)
         connected_ids = [account.id for account in connected]
         connected_deltas = await grouped_sums(
             connected_ids,
@@ -1895,6 +2186,10 @@ async def _balances_by_currency_for_types(
                 bal -= connected_deltas.get(account.id, 0.0)
                 if not include_pending:
                     bal -= connected_pending.get(account.id, 0.0)
+                bal -= _held_installment_shift(
+                    connected_installments.get(account.id, []), cutoff,
+                    today=today, include_pending=include_pending,
+                )
         else:
             bal = manual_sums.get(account.id, 0.0)
         balances[account.id] = bal
@@ -2041,6 +2336,9 @@ async def _accrual_straddle_adjustment(
             Transaction.category_id.is_(None),
             Category.is_ignored == False,
         ),
+        # An installment a provider balance holds moves the balance on the
+        # day of its purchase, in either mode (#2280).
+        ~_held_installment_clause(),
     ]
     if account_ids is not None:
         common_filters.append(Transaction.account_id.in_(account_ids))
@@ -2103,6 +2401,25 @@ async def _accrual_straddle_adjustment(
     return adjustment
 
 
+def _balance_eligibility_filters(
+    workspace_id: uuid.UUID,
+    account_ids: Optional[list[uuid.UUID]] = None,
+) -> list:
+    """Which rows can be in the balance curve at all, whatever their date or
+    status: an open account the chart covers, and neither the row nor its
+    category ignored. The query must join `Account` and outer-join `Category`."""
+    return [
+        Transaction.workspace_id == workspace_id,
+        Account.is_closed == False,
+        Transaction.is_ignored == False,
+        or_(
+            Transaction.category_id.is_(None),
+            Category.is_ignored == False,
+        ),
+        *([Transaction.account_id.in_(account_ids)] if account_ids is not None else []),
+    ]
+
+
 async def _daily_balance_deltas_by_date(
     session: AsyncSession,
     workspace_id: uuid.UUID,
@@ -2154,18 +2471,11 @@ async def _daily_balance_deltas_by_date(
         .join(Account, Transaction.account_id == Account.id)
         .outerjoin(Category, Transaction.category_id == Category.id)
         .where(
-            Transaction.workspace_id == workspace_id,
-            Account.is_closed == False,
+            *_balance_eligibility_filters(workspace_id, account_ids),
             *date_filters,
             effective_date_col <= app_today(),
-            Transaction.is_ignored == False,
             *status_filter,
             *([Transaction.source != "opening_balance"] if exclude_opening_balance else []),
-            or_(
-                Transaction.category_id.is_(None),
-                Category.is_ignored == False,
-            ),
-            *( [Transaction.account_id.in_(account_ids)] if account_ids is not None else [] ),
         )
         .group_by(bucket_date, Account.currency)
     )
@@ -2180,6 +2490,92 @@ async def _daily_balance_deltas_by_date(
             amount = converted
         deltas[tx_date] = deltas.get(tx_date, 0.0) + float(amount)
     return deltas
+
+
+async def _installment_purchase_effects_by_date(
+    session: AsyncSession,
+    workspace_id: uuid.UUID,
+    start: date,
+    end: date,
+    *,
+    primary_currency_hint: Optional[str] = None,
+    account_ids: Optional[list[uuid.UUID]] = None,
+    month_starts: Optional[list[date]] = None,
+    rates: Optional[RateBook] = None,
+    include_pending: bool = False,
+    date_col=None,
+) -> dict[date, float]:
+    """What the installments a provider balance holds add to each day of a
+    walk over [start, end), in the primary currency.
+
+    A past snapshot of a card whose provider balance holds its installments
+    counts each one from the day of its purchase (#2280). A curve that starts
+    from such a snapshot and walks the rows day by day takes them on here, on
+    the day of the purchase, and takes back the ones the daily deltas
+    (``_daily_balance_deltas_by_date`` with the same ``include_pending`` and
+    ``date_col``) counted on the day they were billed. It then ends each day
+    on that day's snapshot instead of drifting by them. The rows are the ones
+    ``_held_installments`` reads, among the accounts the curve covers.
+    """
+    if month_starts is not None and not month_starts:
+        return {}
+    today = app_today()
+    curve_date = date_col if date_col is not None else Transaction.date
+    first = min(m.replace(day=1) for m in month_starts) if month_starts else start
+    result = await session.execute(
+        select(
+            Transaction.date,
+            curve_date.label("curve_date"),
+            Transaction.installment_purchase_date,
+            Transaction.installment_number,
+            Transaction.status,
+            Account.currency,
+            signed_amount_expr(Account.currency),
+        )
+        .join(Account, Transaction.account_id == Account.id)
+        .outerjoin(Category, Transaction.category_id == Category.id)
+        .where(
+            *_balance_eligibility_filters(workspace_id, account_ids),
+            _held_installment_clause(),
+            or_(Transaction.date >= first, curve_date >= first),
+        )
+    )
+
+    def in_window(day: date) -> bool:
+        if month_starts is None:
+            return start <= day < end
+        return any(
+            month_start.replace(day=1) <= day < _month_range(month_start)[1]
+            for month_start in month_starts
+        )
+
+    # Summed per day and currency before converting, as the daily deltas are,
+    # so the rounding matches the snapshot the curve ends on.
+    native: dict[tuple[date, str], Decimal] = {}
+
+    def add(day: date, currency: str, amount: Decimal) -> None:
+        key = (day, currency)
+        native[key] = native.get(key, Decimal("0")) + amount
+
+    for row_date, billed, purchase_date, number, status, currency, signed in result.all():
+        amount = Decimal(str(signed or 0))
+        purchased = _installment_purchased_on(row_date, purchase_date, number, today)
+        if in_window(purchased):
+            add(purchased, currency, amount)
+        counted = (include_pending or status == "posted") and billed <= today
+        if counted and in_window(billed):
+            add(billed, currency, -amount)
+
+    primary_currency = primary_currency_hint or get_settings().default_currency
+    rates = rates or RateBook(session)
+    effects: dict[date, float] = {}
+    for (day, currency), amount in native.items():
+        if not amount:
+            continue
+        if currency != primary_currency:
+            amount, _ = await rates.convert(amount, currency, primary_currency)
+        effects[day] = effects.get(day, 0.0) + float(amount)
+    return effects
 
 
 async def _daily_deltas(
@@ -2414,6 +2810,19 @@ async def get_balance_history(
         else:
             balance_account_ids = [i for i in account_ids if i not in loan_ids]
 
+    async def purchase_effects(start: date, end: date, **kwargs) -> dict[date, float]:
+        return await _installment_purchase_effects_by_date(
+            session, workspace_id, start, end,
+            primary_currency_hint=primary_currency, account_ids=balance_account_ids,
+            rates=rates, date_col=date_col, **kwargs,
+        )
+
+    def with_effects(deltas: dict[int, float], effects: dict[date, float]) -> dict[int, float]:
+        merged = dict(deltas)
+        for effect_date, effect in effects.items():
+            merged[effect_date.day] = merged.get(effect_date.day, 0.0) + effect
+        return merged
+
     # Every conversion below uses today's rate, so one book answers them all.
     rates = RateBook(session)
 
@@ -2439,6 +2848,7 @@ async def get_balance_history(
         primary_currency_hint=primary_currency, account_ids=balance_account_ids,
         exclude_opening_balance=True, rates=rates, date_col=date_col,
     )
+    current_deltas = with_effects(current_deltas, await purchase_effects(month_start, month_end))
 
     comparison = None
     comparison_month = None
@@ -2475,6 +2885,11 @@ async def get_balance_history(
             rates=rates,
             date_col=date_col,
         )
+        # A month whose only change is a purchase's future installments still
+        # moves the curve (#2280), so they count before asking for data.
+        comparison_deltas = with_effects(
+            comparison_deltas, await purchase_effects(comparison_start, comparison_end)
+        )
         if comparison_deltas:
             comparison = []
             comparison_balance = comparison_opening_balance
@@ -2499,6 +2914,12 @@ async def get_balance_history(
             rates=rates,
             date_col=date_col,
         )
+        for effect_date, effect in (await purchase_effects(
+            selected_comparison_months[0],
+            _month_range(selected_comparison_months[-1])[1],
+            month_starts=selected_comparison_months,
+        )).items():
+            baseline_deltas[effect_date] = baseline_deltas.get(effect_date, 0.0) + effect
         baseline = _baseline_from_deltas(
             baseline_deltas, selected_comparison_months, days_in_month, today
         )
@@ -2519,6 +2940,10 @@ async def get_balance_history(
             )
             for tx in carried_forecasts:
                 if tx.is_ignored or (tx.category and tx.category.is_ignored):
+                    continue
+                if _is_held_installment(tx):
+                    # The starting balance holds it since its purchase
+                    # (#2280).
                     continue
                 if (
                     tx.account
@@ -2544,6 +2969,10 @@ async def get_balance_history(
         )
         for tx in forecast_transactions:
             if tx.is_ignored or (tx.category and tx.category.is_ignored):
+                continue
+            if _is_held_installment(tx):
+                # Counted from its purchase by the start or the purchase
+                # effects (#2280).
                 continue
             amount = _signed_transaction_amount(tx)
             if (

@@ -1456,6 +1456,7 @@
       "consent_expired": "Banka potřebuje, abyste přístup znovu autorizovali.",
       "reauthorize_at_provider": "Znovu autorizujte tuto banku ve svém účtu SimpleFIN Bridge a pak synchronizujte.",
       "provider_error": "Banka vrátila chybu.",
+      "partial_sync": "Banka poslala jen část dat: některé transakce nebo výpisy karty nebyly aktualizovány, často proto, že byl dosažen měsíční limit Open Finance. Mohou dorazit při některé z dalších synchronizací.",
       "syncNow": "Synchronizovat nyní"
     },
     "connected": "Banka úspěšně propojena",
@@ -2596,6 +2597,7 @@
     "change": "Změna",
     "inflowOutflow": "Příliv vs odliv",
     "startingBalance": "Počáteční zůstatek",
+    "startingBalanceHeld": "Bez {{amount}} dosud nevyúčtovaných splátek karty",
     "endingBalance": "Předpokládaný zůstatek",
     "runwayNegativeOn": "Zůstatek bude záporný {{date}}",
     "runwayAlreadyNegative": "Už v mínusu",

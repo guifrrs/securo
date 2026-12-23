@@ -13,7 +13,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Literal, Optional, cast
 
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -29,6 +29,10 @@ from app.services.dashboard_service import (
     _balance_at,
     _daily_balance_deltas_by_date,
     _get_forecast_transactions,
+    _held_installment_clause,
+    _installment_purchase_effects_by_date,
+    _installment_purchased_on,
+    _is_held_installment,
 )
 from app.services.fx_rate_service import convert as fx_convert
 from app.services.recurring_transaction_service import (
@@ -111,7 +115,8 @@ async def load_projection_base(
         for tx in await _get_forecast_transactions(
             session, workspace_id, today + timedelta(days=1), start, account_ids
         ):
-            if not is_ignored_row(tx):
+            # Today's provider balance already holds a held installment.
+            if not is_ignored_row(tx) and not _is_held_installment(tx):
                 seed += await signed_balance_delta_primary(session, tx, primary_currency)
 
     deltas = await _daily_balance_deltas_by_date(
@@ -122,14 +127,22 @@ async def load_projection_base(
         primary_currency_hint=primary_currency,
         account_ids=account_ids,
     )
+    # The seed leaves out the installments of purchases made inside the range
+    # (#2280); they join the walk on the day of the purchase.
+    for day, effect in (await _installment_purchase_effects_by_date(
+        session, workspace_id, start, end,
+        primary_currency_hint=primary_currency, account_ids=account_ids,
+    )).items():
+        deltas[day] = deltas.get(day, 0.0) + effect
     cards = await _credit_cards(session, workspace_id, account_ids)
     events = _EventLog()
     for tx in await _get_forecast_transactions(
         session, workspace_id, start, end, account_ids
     ):
         # Forecast rows are excluded from the posted deltas but belong to the
-        # projected walk.
-        if not is_ignored_row(tx):
+        # projected walk. A held installment is already in the seed or the
+        # purchase effects.
+        if not is_ignored_row(tx) and not _is_held_installment(tx):
             amount = await signed_balance_delta_primary(session, tx, primary_currency)
             deltas[tx.date] = deltas.get(tx.date, 0.0) + amount
             events.by_tx[tx.id] = events.add(ProjectionEvent(
@@ -237,6 +250,15 @@ def _moves_on_due_date(tx: Transaction) -> bool:
     return not (tx.category and tx.category.treat_as_transfer)
 
 
+def _counted_on(tx: Transaction) -> date:
+    """The day the walk counts a real card charge before it is re-dated."""
+    if _is_held_installment(tx) and tx.installment_purchase_date is not None:
+        return _installment_purchased_on(
+            tx.date, tx.installment_purchase_date, tx.installment_number, app_today()
+        )
+    return tx.date
+
+
 async def _move_card_charges_to_due_dates(
     session: AsyncSession,
     workspace_id: uuid.UUID,
@@ -257,7 +279,9 @@ async def _move_card_charges_to_due_dates(
     crosses into or within ``[start, end)``: out of the seed or its purchase
     day, into its due day. Real rows carry their due date in
     ``effective_date`` (cycle math, the bank's bill, or a manual override);
-    virtual recurring occurrences get it from the card's cycle days.
+    virtual recurring occurrences get it from the card's cycle days. An
+    installment the provider balance holds counts from its purchase, not its
+    own date, so it moves from there, even when it is due past ``end``.
 
     Mutates ``deltas`` and ``events`` and returns the change to the seed. A
     moved posted row had no event of its own (its delta was unnamed), so it
@@ -282,9 +306,14 @@ async def _move_card_charges_to_due_dates(
             Account.is_closed == False,  # noqa: E712
             Transaction.is_ignored == False,  # noqa: E712
             or_(Transaction.category_id.is_(None), Category.is_ignored == False),  # noqa: E712
-            Transaction.date < end,
             or_(Transaction.date >= start, Transaction.effective_date >= start),
-            Transaction.effective_date != Transaction.date,
+            or_(
+                _held_installment_clause(),
+                and_(
+                    Transaction.date < end,
+                    Transaction.effective_date != Transaction.date,
+                ),
+            ),
         )
         .options(selectinload(Transaction.account), selectinload(Transaction.category))
     )
@@ -294,7 +323,7 @@ async def _move_card_charges_to_due_dates(
         if not _moves_on_due_date(tx):
             continue
         amount = await signed_balance_delta_primary(session, tx, primary_currency)
-        place(tx.date, -amount)
+        place(_counted_on(tx), -amount)
         place(tx.effective_date, amount)
         if not events.move(events.by_tx.get(tx.id), tx.effective_date):
             events.add(ProjectionEvent(

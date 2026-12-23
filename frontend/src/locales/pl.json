@@ -1426,6 +1426,7 @@
       "consent_expired": "Bank wymaga ponownej autoryzacji dostępu.",
       "reauthorize_at_provider": "Ponownie autoryzuj ten bank na koncie SimpleFIN Bridge, a następnie zsynchronizuj.",
       "provider_error": "Bank zwrócił błąd.",
+      "partial_sync": "Bank przesłał tylko część danych: niektóre transakcje lub rachunki karty nie zostały zaktualizowane, często z powodu osiągnięcia miesięcznego limitu Open Finance. Mogą pojawić się przy jednej z kolejnych synchronizacji.",
       "syncNow": "Synchronizuj teraz"
     },
     "connected": "Pomyślnie połączono bank",
@@ -2553,6 +2554,7 @@
     "change": "Zmiana",
     "inflowOutflow": "Wpływy a wypływy",
     "startingBalance": "Saldo początkowe",
+    "startingBalanceHeld": "Bez {{amount}} niezafakturowanych jeszcze rat karty",
     "endingBalance": "Saldo prognozowane",
     "runwayNegativeOn": "Saldo spadnie poniżej zera {{date}}",
     "runwayAlreadyNegative": "Już na minusie",

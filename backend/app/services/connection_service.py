@@ -24,6 +24,7 @@ from app.core.money import (
     bounded_fx_rate,
     quantize_bounded_conversion,
 )
+from app.core.database import Base
 from app.models.asset import PROVIDER_VALUE_DATE_METADATA_KEY, Asset
 from app.models.asset_group import AssetGroup
 from app.models.asset_transaction import AssetTransaction
@@ -59,7 +60,9 @@ from app.providers.enable_banking import (
     strip_sepa_prefix,
 )
 from app.providers.base import (
+    ACCOUNT_READ_KEY,
     AccountData,
+    AccountHolder,
     BankProvider,
     HoldingData,
     HoldingTradeData,
@@ -324,9 +327,11 @@ PLUGGY_CATEGORY_MAP = {
     "Education": "Educação",
     "Subscriptions": "Assinaturas",
     "Online services": "Assinaturas",
-    # A generic transfer with two different documents reaches the Pluggy
-    # provider as "Third party transfers", which is left unmapped: a salary or
-    # a Pix to someone else is income or an expense, not a transfer.
+    # A generic transfer whose other side is not the account's holder (by
+    # document or by name) reaches here as "Third party transfers", which is
+    # left unmapped: a salary or a Pix to a shop is income or an expense, not
+    # a transfer, and rules categorize it. The generic names below are what
+    # stays when the provider could not tell who is on the other side.
     "Transfer": "Transferências",
     "Transfers": "Transferências",
     "Wire transfers": "Transferências",
@@ -2022,7 +2027,17 @@ async def handle_oauth_callback(
             use_provider_cats=use_provider_cats,
             holdings=holdings,
         )
-        connection.last_sync_at = datetime.now(timezone.utc)
+        partial_failure = _partial_sync_failure(provider)
+        if partial_failure is None:
+            connection.last_sync_at = datetime.now(timezone.utc)
+        else:
+            # The window stays open, so the next sync asks for the whole
+            # history again (#2481). Told now, as a regular sync does: a full
+            # sync could clear the warning before the hourly evaluation sees it.
+            connection.settings = _with_partial_sync_pending(
+                _with_sync_failure(connection.settings, partial_failure), partial_failure
+            )
+            await notification_service.connection_changed(session, connection)
         await session.commit()
     except Exception as exc:
         # The first import is one unit: undo whatever it half-imported, keep
@@ -2123,8 +2138,11 @@ async def _run_first_import(
         )
 
         # Fetch initial transactions (since=None fetches all available history)
-        transactions_data = await provider.get_transactions(
-            credentials, acc_data.external_id, None
+        transactions_data = _for_account(
+            provider,
+            account,
+            await provider.get_transactions(credentials, acc_data.external_id, None),
+            holder=acc_data.holder,
         )
         incoming_external_ids = {txn.external_id for txn in transactions_data}
         seen_external_ids: set[str] = set()
@@ -2554,6 +2572,38 @@ def _takes_twin_key(transaction: Transaction, txn_data) -> bool:
     return transaction.source == "sync" and not _is_stale_pending_twin(transaction, txn_data)
 
 
+def _for_account(
+    provider,
+    account: Account,
+    listed: list[TransactionData],
+    payee_source: str = "auto",
+    holder: Optional[AccountHolder] = None,
+) -> list[TransactionData]:
+    """Let the provider read each listed entry knowing its account (#2330)
+    and, when the provider named one, the account's holder.
+
+    Logs once per account how many entries the account changed the direction
+    of (Pluggy's card sign against its ``type``): only the count, never
+    amounts or descriptions.
+    """
+    if not isinstance(provider, BankProvider):
+        return listed
+    read = [
+        provider.for_account(txn, account.type, payee_source, holder=holder)
+        for txn in listed
+    ]
+    overruled = sum(
+        1 for before, after in zip(listed, read) if after.type != before.type
+    )
+    if overruled:
+        logger.info(
+            "Provider type disagreed with the account's sign convention on "
+            "%d entries of account %s; the sign decided",
+            overruled, account.id,
+        )
+    return read
+
+
 def _merge_sync_metadata(
     transaction: Transaction,
     txn_data,
@@ -2692,6 +2742,7 @@ async def _refresh_provider_values(
     payee_source: str,
     account_currency: str,
     user_currency: str,
+    account_type: Optional[str] = None,
 ) -> None:
     """Take a provider's correction of a known transaction (#1398).
 
@@ -2718,13 +2769,22 @@ async def _refresh_provider_values(
     )
     if previous is None:
         return
+    as_listed = previous
+    if account_type is not None:
+        previous = provider.for_account(previous, account_type, payee_source)
 
     # Compare at the column's scale: a plugin may send more decimals than
     # `Numeric(15, 2)` keeps, and an unrounded side never matches (or, the
     # other way round, rewrites the amount on every sync).
     stored = (column_amount(Decimal(str(transaction.amount))), transaction.type)
     incoming = (column_amount(txn_data.amount), txn_data.type)
-    if stored == (previous.amount, previous.type) and incoming != stored:
+    # A row synced before the parser read it right (Pluggy's card sign,
+    # #2330) holds the older reading of the same payload: still the
+    # provider's, so the correction reaches it. A type the user set stays.
+    provider_gave = {(previous.amount, previous.type)}
+    if previous.previous_type is not None:
+        provider_gave.add((previous.amount, previous.previous_type))
+    if stored in provider_gave and incoming != stored:
         old_amount = transaction.amount
         transaction.type = txn_data.type
         if incoming[0] != stored[0]:
@@ -2743,15 +2803,76 @@ async def _refresh_provider_values(
     # A row synced by an older parser holds the name that parser gave for
     # the same payload; it is still the provider's, not the user's.
     previous_payee = previous.payee
+    previous_tax_id = (previous.payee_tax_id_kind, previous.payee_tax_id_value)
     if transaction.payee in previous.previous_payee_aliases:
         previous_payee = transaction.payee
+    elif previous.previous_type is not None and transaction.payee == as_listed.payee:
+        # Read the other way round, the same payload names the other party
+        # (the payer of a card charge once read as a credit, #2330).
+        previous_payee = as_listed.payee
+        previous_tax_id = (as_listed.payee_tax_id_kind, as_listed.payee_tax_id_value)
     await _refresh_payee(
         session,
         transaction,
         previous_payee,
         txn_data,
-        previous_tax_id=(previous.payee_tax_id_kind, previous.payee_tax_id_value),
+        previous_tax_id=previous_tax_id,
     )
+
+
+async def _reread_stored_rows(
+    session: AsyncSession,
+    provider,
+    account: Account,
+    *,
+    payee_source: str,
+    account_currency: str,
+    user_currency: str,
+) -> None:
+    """Re-read once the account's synced rows its provider never read by account.
+
+    The incremental listing only returns recent entries, so a row an older
+    parser stored months ago would keep that parser's reading for good
+    (Pluggy's card sign, #2330). Each stored row without `ACCOUNT_READ_KEY`
+    is rebuilt from its ``raw_data`` and goes through the same correction
+    as a listed one; then it is stamped, so later syncs skip it. Rows the
+    user hid stay as they are.
+    """
+    if not isinstance(provider, BankProvider) or not provider.reads_by_account(account.type):
+        return
+    rows = (
+        await session.execute(
+            select(Transaction).where(
+                Transaction.account_id == account.id,
+                Transaction.source == "sync",
+                Transaction.is_ignored.is_(False),
+                Transaction.raw_data.is_not(None),
+                Transaction.raw_data[ACCOUNT_READ_KEY].as_string().is_(None),
+            )
+        )
+    ).scalars().all()
+    for transaction in rows:
+        raw = transaction.raw_data
+        if not isinstance(raw, dict):
+            continue
+        stored = provider.parse_raw_transaction(raw, payee_source)
+        read = provider.for_account(stored, account.type, payee_source) if stored else None
+        # Only a payload the account reads another way can need a correction.
+        if read is not None and read.previous_type is not None:
+            await _refresh_provider_values(
+                session,
+                provider,
+                transaction,
+                read,
+                payee_source=payee_source,
+                account_currency=account_currency,
+                user_currency=user_currency,
+                account_type=account.type,
+            )
+        # The correction may have written its own keys (the synced payee):
+        # stamp the row as it stands now.
+        current = transaction.raw_data if isinstance(transaction.raw_data, dict) else raw
+        transaction.raw_data = {**current, ACCOUNT_READ_KEY: True}
 
 
 async def _refresh_payee(
@@ -2988,7 +3109,10 @@ SYNC_NOTES_KEY = "securo_sync_notes"
 #: Keys Securo writes into `raw_data` itself. They are not the provider's,
 #: so payload comparisons leave them out.
 _SECURO_RAW_KEYS = frozenset(
-    {ADOPTED_MANUAL_KEY, SYNC_CATEGORY_KEY, SYNC_NOTES_KEY, SYNC_PAYEE_KEY, USER_EDITED_KEY}
+    {
+        ACCOUNT_READ_KEY, ADOPTED_MANUAL_KEY, SYNC_CATEGORY_KEY, SYNC_NOTES_KEY,
+        SYNC_PAYEE_KEY, USER_EDITED_KEY,
+    }
 )
 
 
@@ -3735,6 +3859,203 @@ async def _promote_settled_pending(
         session, account, txn_data.card_masked_number, known_linked_card_numbers
     )
     return transaction.external_id
+
+
+def _provider_date(tx: Transaction) -> Optional[date]:
+    """The date the provider gave a row, from its payload, when it has one."""
+    raw = tx.raw_data if isinstance(tx.raw_data, dict) else {}
+    value = raw.get("date")
+    if not isinstance(value, str):
+        return None
+    try:
+        return date.fromisoformat(value[:10])
+    except ValueError:
+        return None
+
+
+#: Days between a scheduled payment's date and the debit that pays it. A due
+#: date on a weekend or a holiday is paid on the next business day.
+_SCHEDULED_SETTLE_DAYS = 5
+
+
+def _transaction_link_columns() -> list:
+    """Every column of another table that points at a transaction, read from
+    the models, so a link added later is covered too."""
+    columns = []
+    for table in Base.metadata.sorted_tables:
+        if table.name == "transactions":
+            continue
+        for key in table.foreign_keys:
+            if key.column.table.name == "transactions" and key.column.name == "id":
+                columns.append(key.parent)
+    return columns
+
+
+async def _rows_linked_anywhere(
+    session: AsyncSession, transaction_ids: list[uuid.UUID],
+) -> set[uuid.UUID]:
+    """The rows among ``transaction_ids`` any other record points at."""
+    if not transaction_ids:
+        return set()
+    linked: set[uuid.UUID] = set()
+    for column in _transaction_link_columns():
+        linked.update(
+            value for value in (await session.execute(
+                select(column).where(column.in_(transaction_ids))
+            )).scalars()
+            if value is not None
+        )
+    return linked
+
+
+async def _drop_settled_scheduled_pending(
+    session: AsyncSession,
+    account_id: uuid.UUID,
+    reread_from: date,
+    gone_external_ids: set[str],
+    returned_posted: dict[str, TransactionData],
+    settled_external_ids: set[str],
+) -> None:
+    """Delete the pending rows the provider dropped once a posted debit paid them.
+
+    Itaú lists a scheduled loan installment through Pluggy as a pending row,
+    then reports the debit that pays it as a new posted row, with another id
+    and another text, and the pending one leaves the feed (#1735). Both
+    stayed, so the installment counted twice. Pluggy removes a scheduled
+    payment from the feed only when it is paid or cancelled, so a row in
+    ``gone_external_ids`` (absent from a re-read by date that covered it)
+    goes when exactly one row the provider returned as posted this sync has its
+    amount, direction and currency within a few days, and no other gone row
+    fits that posted row. Anything less certain stays. Rows the user worked
+    on (flagged, a typed conversion included) and rows any other record
+    points at stay as well, as in the twin cleanup. A posted row is compared
+    by what the provider returned for it now, not by what is stored, which a
+    revision of an older row does not update. A pending row the provider still lists also claims a debit that
+    fits it, so one debit never pays two equal installments across syncs, and
+    so does a pending row the same debit settled this sync
+    (``settled_external_ids``). A row whose provider date (in ``raw_data``)
+    is before ``reread_from`` was never asked for, so its absence proves
+    nothing: the stored date can be later, as for a card installment; such a
+    row still claims a debit that fits it. Only
+    debits are judged: a scheduled payment leaves the account.
+    """
+    if not gone_external_ids or not returned_posted:
+        return
+    result = await session.execute(
+        select(Transaction)
+        .where(
+            Transaction.account_id == account_id,
+            Transaction.source == "sync",
+            Transaction.status == "pending",
+            # A scheduled payment is paid by a debit (#1735); a credit that
+            # left the feed is not judged here.
+            Transaction.type == "debit",
+            Transaction.is_ignored.is_(False),
+            Transaction.external_id.in_(gone_external_ids),
+        )
+        .with_for_update()
+        # The checks below read what the user saved, not a stale copy.
+        .execution_options(populate_existing=True)
+    )
+    pending = [
+        tx for tx in result.scalars().all()
+        if (_provider_date(tx) or tx.date) >= reread_from
+    ]
+    if not pending:
+        return
+    window = timedelta(days=_SCHEDULED_SETTLE_DAYS)
+    first = min(tx.date for tx in pending) - window
+    last = max(tx.date for tx in pending) + window
+    near = {
+        ext_id: data for ext_id, data in returned_posted.items()
+        if first <= data.date <= last
+    }
+    if not near:
+        return
+    # Every other pending row near those debits is a rival for the same debit:
+    # one still listed, and also a gone one left out above (dated by the
+    # provider before the re-read), whose claim still stands.
+    rivals = (
+        await session.execute(
+            select(Transaction).where(
+                Transaction.account_id == account_id,
+                Transaction.source == "sync",
+                Transaction.status == "pending",
+                Transaction.is_ignored.is_(False),
+                Transaction.id.not_in([tx.id for tx in pending]),
+                Transaction.date >= min(data.date for data in near.values()) - window,
+                Transaction.date <= max(data.date for data in near.values()) + window,
+            )
+        )
+    ).scalars().all()
+    # Only a debit stored as a posted sync row can be the payer;
+    # its values come from the payload. Every returned debit still counts
+    # toward ambiguity.
+    stored_currency = {
+        ext_id: currency
+        for ext_id, currency in (
+            await session.execute(
+                select(Transaction.external_id, Transaction.currency).where(
+                    Transaction.account_id == account_id,
+                    Transaction.source == "sync",
+                    Transaction.status == "posted",
+                    Transaction.is_ignored.is_(False),
+                    Transaction.external_id.in_(near),
+                )
+            )
+        ).all()
+    }
+    # A debit that already settled a pending row this sync paid that one.
+    claims: dict[str, int] = {
+        ext_id: 1 for ext_id in near if ext_id in settled_external_ids
+    }
+
+    def _fits(tx: Transaction, ext_id: str, data: TransactionData) -> bool:
+        currency = data.currency or stored_currency.get(ext_id)
+        return (
+            data.amount == tx.amount
+            and data.type == tx.type
+            and currency in (None, tx.currency)
+            and abs(data.date - tx.date) <= window
+        )
+
+    fits = {
+        tx.id: [ext_id for ext_id, data in near.items() if _fits(tx, ext_id, data)]
+        for tx in (*pending, *rivals)
+    }
+    for ext_ids in fits.values():
+        for ext_id in ext_ids:
+            claims[ext_id] = claims.get(ext_id, 0) + 1
+    settled = [
+        tx for tx in pending
+        if len(fits[tx.id]) == 1
+        and claims[fits[tx.id][0]] == 1
+        and fits[tx.id][0] in stored_currency
+    ]
+    if not settled:
+        return
+    linked = await _rows_linked_anywhere(session, [tx.id for tx in settled])
+    dropped = 0
+    for tx in settled:
+        if (
+            tx.id in linked
+            or tx.transfer_pair_id is not None
+            or tx.is_flagged
+            # A conversion the user typed (ADR 0031) sets no edit mark.
+            or tx.fx_typed
+            or tx.amount_account_source == ACCOUNT_AMOUNT_FROM_USER
+            # Leaving P&L sets no edit mark either, and the sync never sets it.
+            or tx.exclude_from_pnl
+            or _holds_user_work(tx)
+        ):
+            continue
+        await session.delete(tx)
+        dropped += 1
+    if dropped:
+        logger.info(
+            "Dropped %d scheduled pending rows paid under a new id on account %s",
+            dropped, account_id,
+        )
 
 
 #: How old a pending Enable Banking row has to be before its absence from a
@@ -4771,6 +5092,23 @@ async def _derive_unpublished_credit_card_balance(
             closed_without_close.append(bill)
             closed_bill_ids.add(bill.id)
 
+    # The debt is in the account's currency, so a bill in another one (an
+    # international statement beside the domestic one) is the reference only
+    # when no closed bill is in the account's, whatever their dates.
+    own_currency_bill_ids = {
+        bill.id
+        for bill in bills
+        if bill.id in closed_bill_ids
+        and (bill.currency or account.currency).upper() == account.currency.upper()
+    }
+    if own_currency_bill_ids:
+        closed_with_close = [
+            pair for pair in closed_with_close if pair[1].id in own_currency_bill_ids
+        ]
+        closed_without_close = [
+            bill for bill in closed_without_close if bill.id in own_currency_bill_ids
+        ]
+
     latest_close_date: Optional[date] = None
     latest_closed_bill: Optional[CreditCardBill] = None
     if closed_with_close:
@@ -4823,12 +5161,26 @@ async def _derive_unpublished_credit_card_balance(
         debit_amounts: set[Decimal] = set()
         payment_credits = Decimal("0")
         other_credits: list[tuple[Transaction, Decimal]] = []
+        foreign_bill_credits: list[tuple[Decimal, bool]] = []
 
         for tx, cat in rows:
             amt = _tx_amount_in_account_currency(tx, account.currency)
             if amt <= 0:
                 continue
             if tx.bill_id is not None and tx.bill_id in closed_bill_ids:
+                # A foreign bill can be paid in the account's currency, so a
+                # credit placed on it settles the account's own bill only when
+                # the amount says so (checked after the loop).
+                if (
+                    own_currency_bill_ids
+                    and tx.bill_id not in own_currency_bill_ids
+                    and tx.type == "credit"
+                    and (tx.currency or "").upper() == account.currency.upper()
+                ):
+                    is_payment = _is_card_payment_credit(tx, cat)
+                    if is_payment or (tx.status == "posted" and not _is_card_refund_description(tx)):
+                        foreign_bill_credits.append((amt, is_payment))
+                    continue
                 if (
                     latest_closed_bill is not None
                     and tx.bill_id == latest_closed_bill.id
@@ -4858,6 +5210,23 @@ async def _derive_unpublished_credit_card_balance(
                     payment_credits += amt
                 else:
                     other_credits.append((tx, amt))
+
+        # A credit on a foreign bill pays this one only when it alone matches
+        # the bill, or what known payments left of it. An unlabelled one that
+        # also matches a purchase may be its refund. Checked after the loop so
+        # the read order doesn't matter.
+        if latest_closed_bill is not None and payment_credits < prior_bill_owed:
+            settling = {
+                Decimal(str(latest_closed_bill.total_amount)),
+                prior_bill_owed - payment_credits,
+            }
+            matches = [
+                amt
+                for amt, is_payment in foreign_bill_credits
+                if amt in settling and (is_payment or amt not in debit_amounts)
+            ]
+            if len(matches) == 1:
+                payment_credits += matches[0]
 
         # Include what is still owed on the latest closed bill whenever the bill
         # is not yet past due (closing-to-due window) or our synced transaction
@@ -5091,6 +5460,47 @@ def _sync_failure(code: str, detail: Optional[str] = None) -> dict:
     }
 
 
+def _partial_sync_failure(provider: object) -> Optional[dict]:
+    """The failure a sync notes when the provider left a product out (issue
+    #2481), or None. The detail is the provider's warning codes (Pluggy's 004
+    is the Open Finance monthly limit), never its messages."""
+    partial = getattr(provider, "partial_products", None)
+    codes = getattr(partial, "warning_codes", None)
+    if not isinstance(codes, tuple):
+        return None
+    return _sync_failure("partial_sync", ",".join(codes) or None)
+
+
+#: The partial sync a connection still owes (issue #2481), kept apart from
+#: the last failure so a provider error in between does not erase it. Cleared
+#: only by a sync whose item read says every product came in.
+PARTIAL_SYNC_PENDING_KEY = "partial_sync_pending"
+
+
+def _held_partial_sync_failure(provider: object, conn_settings: dict) -> Optional[dict]:
+    """The partial-sync failure this connection keeps when the provider could
+    not read whether the products it left out came in (issue #2481): status
+    unknown is not status complete. None otherwise."""
+    if getattr(provider, "item_status_unknown", False) is not True:
+        return None
+    pending = conn_settings.get(PARTIAL_SYNC_PENDING_KEY)
+    if isinstance(pending, dict) and pending.get("code") == "partial_sync":
+        return pending
+    return None
+
+
+def _with_partial_sync_pending(settings: Optional[dict], pending: Optional[dict]) -> dict:
+    """Settings with the partial sync still owed set, or cleared when None."""
+    current = {
+        key: value
+        for key, value in (settings or {}).items()
+        if key != PARTIAL_SYNC_PENDING_KEY
+    }
+    if pending is not None:
+        current[PARTIAL_SYNC_PENDING_KEY] = pending
+    return current
+
+
 def _sync_failure_for(exc: BaseException) -> dict:
     """What a sync that raised `exc` leaves on the connection (issue #1405).
 
@@ -5293,6 +5703,12 @@ async def sync_connection(
         )
         pending_catch_up_failed = False
         accounts_data = await provider.get_accounts(credentials)
+        # The provider could not tell whether a connection it last left
+        # partial is whole now (issue #2481): keep every account's window and
+        # the warning until a read says so.
+        held_partial_failure = _held_partial_sync_failure(provider, conn_settings)
+        if held_partial_failure is not None:
+            setattr(provider, "incomplete_account_ids", {acc.external_id for acc in accounts_data})
         # A provider may note what it learned about the accounts in the
         # credentials (Enable Banking caches account details for background
         # syncs). It updates the dict in place, which the JSON column does not
@@ -5522,6 +5938,17 @@ async def sync_connection(
                 session, user_id, account, provider, credentials
             )
 
+            # Stored rows first: a pending row an older parser read the other
+            # way round must match the posted entry that settles it below.
+            await _reread_stored_rows(
+                session,
+                provider,
+                account,
+                payee_source=payee_source,
+                account_currency=acc_data.currency or user_currency,
+                user_currency=user_currency,
+            )
+
             # Fetch and sync transactions. The 14-day rewind is on Pluggy's
             # `createdAt` (when their row was inserted), so it picks up rows
             # Pluggy ingested late but backdated. A row keeps its `createdAt`
@@ -5534,8 +5961,14 @@ async def sync_connection(
                 else None
             )
             try:
-                transactions_data = await provider.get_transactions(
-                    credentials, acc_data.external_id, since, payee_source=payee_source
+                transactions_data = _for_account(
+                    provider,
+                    account,
+                    await provider.get_transactions(
+                        credentials, acc_data.external_id, since, payee_source=payee_source
+                    ),
+                    payee_source,
+                    holder=acc_data.holder,
                 )
             except ProviderRateLimited as exc:
                 # The provider throttled this account's transaction fetch
@@ -5582,6 +6015,11 @@ async def sync_connection(
                 incomplete_fetch_account_ids.add(account.id)
             if _feed_came_whole(provider, acc_data.external_id):
                 complete_feed_account_ids.add(account.id)
+            # What the listing calls pending, kept before the filter below: a
+            # debit it still calls pending pays no scheduled row (#1735).
+            listed_pending_ids = {
+                t.external_id for t in transactions_data if t.status != "posted"
+            }
             if not import_pending:
                 transactions_data = [t for t in transactions_data if t.status != "pending"]
 
@@ -5603,6 +6041,8 @@ async def sync_connection(
             vouches_feed = getattr(provider, "complete_feed", False) is True
             expires_holds = (connection.provider == "enable_banking" or vouches_feed) and not partial_feed
             hold_live_ids = live_txn_external_ids[account.id] if claims_holds else None
+            # Posted debits that settled a pending row in this listing (#1735).
+            settled_pending_ids: set[str] = set()
             for txn_data in transactions_data:
                 await _remember_linked_card(
                     session, account, txn_data.card_masked_number, known_linked_card_numbers
@@ -5643,10 +6083,12 @@ async def sync_connection(
                         payee_source=payee_source,
                         account_currency=acc_data.currency or user_currency,
                         user_currency=user_currency,
+                        account_type=account.type,
                     )
                     _merge_sync_metadata(existing_tx, txn_data)
                     if existing_tx.status == "pending" and txn_data.status == "posted":
                         existing_tx.status = "posted"
+                        settled_pending_ids.add(txn_data.external_id)
                         await apply_rules_to_settled_transaction(
                             session, user_id, existing_tx,
                             manual_description=manual_description,
@@ -5707,6 +6149,7 @@ async def sync_connection(
                         # Posted truth wins: swap in the new id so subsequent
                         # syncs match by external_id and update raw_data.
                         synced_dup.status = "posted"
+                        settled_pending_ids.add(txn_data.external_id)
                         linked_payee_id = await _refresh_twin_payee(
                             session, synced_dup, txn_data
                         )
@@ -5991,14 +6434,26 @@ async def sync_connection(
                 else {}
             )
             reread: list[TransactionData] = []
-            if unseen_pending:
+            reread_read = False
+            reread_from = (
+                min(unseen_pending.values()) - _PENDING_REREAD_LOOKBACK
+                if unseen_pending else None
+            )
+            if reread_from is not None:
                 try:
-                    reread = await provider.get_transactions_by_date(
-                        credentials,
-                        acc_data.external_id,
-                        min(unseen_pending.values()) - _PENDING_REREAD_LOOKBACK,
-                        payee_source=payee_source,
+                    reread = _for_account(
+                        provider,
+                        account,
+                        await provider.get_transactions_by_date(
+                            credentials,
+                            acc_data.external_id,
+                            reread_from,
+                            payee_source=payee_source,
+                        ),
+                        payee_source,
+                        holder=acc_data.holder,
                     )
+                    reread_read = True
                 except Exception as e:  # noqa: BLE001 - a failed re-read only delays promotion
                     pending_catch_up_failed = True
                     logger.warning(
@@ -6041,6 +6496,32 @@ async def sync_connection(
                         )
                         if promoted_id:
                             promoted_ids.add(promoted_id)
+
+            # A pending row the re-read no longer returns left the provider:
+            # paid by a posted debit under a new id, or cancelled (#1735).
+            if reread_read and reread_from is not None:
+                reread_ids = {t.external_id for t in reread}
+                # Only a debit the provider calls posted now can be the payer:
+                # one stored as posted may be listed as pending again, even
+                # by one of this sync's two reads.
+                returned = (*transactions_data, *reread)
+                still_pending = listed_pending_ids | {
+                    t.external_id for t in returned if t.status != "posted"
+                }
+                returned_posted = {
+                    t.external_id: t
+                    for t in returned
+                    if t.status == "posted" and t.external_id not in still_pending
+                }
+                await _drop_settled_scheduled_pending(
+                    session,
+                    account.id,
+                    reread_from,
+                    set(unseen_pending) - reread_ids,
+                    returned_posted,
+                    settled_pending_ids
+                    | promoted_txn_external_ids.get(account.id, set()),
+                )
 
             # A hold that left a complete feed and that no booked entry claimed
             # above was cancelled. The first sync has no rows to expire.
@@ -6197,7 +6678,7 @@ async def sync_connection(
         sync_outcome: SyncOutcome
         if not rate_limited_accounts:
             sync_outcome = "refreshed"
-            if not incomplete_fetch_account_ids:
+            if not incomplete_fetch_account_ids and held_partial_failure is None:
                 connection.last_sync_at = datetime.now(timezone.utc)
             # A successful read ends any scheduler backoff (app.tasks.sync_tasks).
             current_settings = connection.settings or {}
@@ -6241,6 +6722,16 @@ async def sync_connection(
         presence_required = getattr(provider, "presence_required_account_ids", None)
         if failure is None and isinstance(presence_required, set) and presence_required:
             failure = _sync_failure("psu_present_required", "partial")
+        partial_failure = _partial_sync_failure(provider)
+        if partial_failure is None and held_partial_failure is None:
+            # The item read said every product came in: nothing owed now.
+            connection.settings = _with_partial_sync_pending(connection.settings, None)
+        elif partial_failure is not None:
+            connection.settings = _with_partial_sync_pending(
+                connection.settings, partial_failure
+            )
+        if failure is None:
+            failure = partial_failure or held_partial_failure
         action_required_warnings = getattr(provider, "action_required_warnings", None)
         if isinstance(action_required_warnings, list) and action_required_warnings:
             logger.warning(

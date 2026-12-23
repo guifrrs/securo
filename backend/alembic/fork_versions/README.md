@@ -13,10 +13,10 @@ upstream head and `fork@head`, and every deploy runs `alembic upgrade heads`.
 
    ```bash
    alembic revision --head fork@head --version-path alembic/fork_versions \
-     --rev-id fork_004 -m "describe the change"
+     --rev-id fork_005 -m "describe the change"
    ```
 
-   Use the next free number. Alembic names the file `fork_004_<slug>.py`.
+   Use the next free number. Alembic names the file `fork_005_<slug>.py`.
 2. If the migration needs an upstream revision newer than `113`, add it to
    `depends_on`.
 
