@@ -7,6 +7,7 @@ import { useQuery, useQueries, useInfiniteQuery, useMutation, useQueryClient } f
 import { format, addDays, addMonths, parseISO } from 'date-fns'
 import {
   accounts,
+  connections,
   dashboard,
   transactions,
   categories as categoriesApi,
@@ -329,6 +330,15 @@ export default function AccountDetailPage() {
     enabled: !!id,
   })
   const isCreditCard = account?.type === 'credit_card'
+  // A bank that held part of the data back (issue #2481) explains an empty
+  // or short list; the same query the accounts page uses.
+  const { data: connectionsList } = useQuery({
+    queryKey: ['connections'],
+    queryFn: () => connections.list(),
+    enabled: !!account?.connection_id,
+  })
+  const partialSync =
+    connectionsList?.find((c) => c.id === account?.connection_id)?.last_sync_failure?.code === 'partial_sync'
 
   // Bills (faturas) from the provider's bills feed — issue #92. Only fetched
   // for CC accounts; non-CC and CC-without-bills both return [] so the UI
@@ -1774,6 +1784,13 @@ export default function AccountDetailPage() {
       <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden">
         <div className="px-5 py-4 border-b border-border">
           <p className="font-semibold text-foreground">{t('transactions.title')}</p>
+          {/* Shown with or without rows: a first partial import can still
+              leave the opening-balance row. */}
+          {partialSync && (
+            <p className="mt-1 text-xs text-amber-700 dark:text-amber-300" data-testid="partial-sync-note">
+              {t('accounts.syncFailure.partial_sync')}
+            </p>
+          )}
         </div>
         <div className="p-0">
           {txLoading ? (

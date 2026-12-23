@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.app_clock import app_today
 from app.models.account import Account
+from app.models.bank_connection import BankConnection
 from app.models.category import Category
 from app.models.recurring_transaction import RecurringTransaction
 from app.models.transaction import Transaction
@@ -734,6 +735,55 @@ async def test_projection_events_sum_to_each_days_delta(
     assert [(e.date, e.amount) for e in base.events if e.source == "other"] == [(today, -30.0)]
     streaming_days = sorted(e.date for e in base.events if e.description == "Streaming")
     assert streaming_days[0] == compute_effective_date(today + timedelta(days=2), 30, 7)
+
+
+@pytest.mark.asyncio
+async def test_installments_the_card_balance_holds_leave_once_on_their_due_dates(
+    session: AsyncSession, test_user, test_workspace
+):
+    """A synced card owes 300 today: three installments of 100 bought 5 days
+    ago, one billed and two still to come. 1000 in checking pays each one on
+    its due date and nothing before."""
+    today = app_today()
+    user_id, workspace_id = test_user.id, test_workspace.id
+    checking = await _checking(session, user_id, workspace_id)
+    connection = BankConnection(
+        id=uuid.uuid4(), user_id=user_id, workspace_id=workspace_id, provider="pluggy",
+        external_id="held", institution_name="Bank", credentials={}, status="active",
+    )
+    session.add(connection)
+    await session.flush()
+    card = await _checking(session, user_id, workspace_id, "Card", "credit_card")
+    card.connection_id = connection.id
+    card.credit_limit = Decimal("5000")
+    card.balance = Decimal("300")
+    session.add(_tx(user_id, workspace_id, checking.id, 1000, "credit",
+                    today - timedelta(days=30), source="opening_balance"))
+    bought = today - timedelta(days=5)
+    dues = [today + timedelta(days=offset) for offset in (10, 40, 70)]
+    for number, (day, status) in enumerate(
+        [(bought, "posted"), (today + timedelta(days=30), "posted"),
+         (today + timedelta(days=60), "pending")], start=1,
+    ):
+        row = _tx(user_id, workspace_id, card.id, 100, "debit", day, source="sync",
+                  status=status, description=f"Phone {number}/3", installment_number=number,
+                  total_installments=3, installment_purchase_date=bought)
+        row.effective_date = dues[number - 1]
+        session.add(row)
+    await session.commit()
+
+    # The last installment is due after this range: it stays out of it whole.
+    end = today + timedelta(days=50)
+    for start in (today - timedelta(days=10), today, today + timedelta(days=20)):
+        base = await load_projection_base(session, workspace_id, "BRL", start, end, None)
+        balance = {point.date: point.balance for point in walk(base, today)}
+        expected = {
+            day: 1000.0 - 100.0 * sum(due <= day for due in dues) for day in balance
+        }
+        assert balance == expected
+        assert [(e.date, e.amount, e.source) for e in base.events] == [
+            (due, -100.0, "card") for due in dues if start <= due < end
+        ]
 
 
 @pytest.mark.asyncio
