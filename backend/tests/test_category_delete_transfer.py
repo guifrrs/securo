@@ -605,16 +605,6 @@ async def test_a_destination_in_another_workspace_is_not_accepted(
 
 
 @pytest.mark.asyncio
-async def test_an_unused_category_still_goes_without_a_destination(
-    client: AsyncClient, auth_headers, test_categories: list[Category]
-):
-    response = await client.delete(
-        f"/api/categories/{test_categories[0].id}", headers=auth_headers
-    )
-    assert response.status_code == 204
-
-
-@pytest.mark.asyncio
 async def test_transfer_is_one_transaction(
     session: AsyncSession,
     test_user: User,

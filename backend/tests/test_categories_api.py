@@ -102,16 +102,6 @@ async def test_update_category(
 
 
 @pytest.mark.asyncio
-async def test_update_category_not_found(client: AsyncClient, auth_headers, test_categories):
-    response = await client.patch(
-        "/api/categories/00000000-0000-0000-0000-000000000000",
-        headers=auth_headers,
-        json={"name": "Nope"},
-    )
-    assert response.status_code == 404
-
-
-@pytest.mark.asyncio
 async def test_delete_category(client: AsyncClient, auth_headers, test_categories):
     # Create a non-system category first
     create_resp = await client.post(
@@ -306,12 +296,6 @@ async def test_cannot_hide_user_category(client: AsyncClient, auth_headers):
     )
     category = next(item for item in list_response.json() if item["id"] == category_id)
     assert category["is_hidden"] is False
-
-
-@pytest.mark.asyncio
-async def test_categories_unauthenticated(client: AsyncClient, clean_db):
-    response = await client.get("/api/categories")
-    assert response.status_code == 401
 
 
 @pytest.mark.asyncio

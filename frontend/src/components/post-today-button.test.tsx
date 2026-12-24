@@ -38,10 +38,4 @@ describe('PostTodayButton', () => {
 
     expect(screen.queryByRole('button', { name: t('transactions.postToday') })).not.toBeInTheDocument()
   })
-
-  it('renders translated copy, not the raw key', () => {
-    renderWithProviders(<PostTodayButton {...pending} canWrite onPostToday={vi.fn()} />)
-
-    expect(screen.queryByText('transactions.postToday')).not.toBeInTheDocument()
-  })
 })

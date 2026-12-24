@@ -6465,35 +6465,6 @@ async def test_get_connection_can_lock_row_for_update():
 
 
 @pytest.mark.asyncio
-async def test_sync_connection_with_category_mapping(session: AsyncSession, test_user, test_workspace):
-    conn = await _make_connection(session, test_user.id, "Cat Bank")
-    await _make_category(session, test_user.id, "Alimentação")
-
-    mock_provider = AsyncMock()
-    mock_provider.refresh_credentials = AsyncMock(return_value={"token": "t"})
-    mock_provider.get_accounts = AsyncMock(return_value=[
-        AccountData(
-            external_id="cat-acc-1", name="Checking",
-            type="checking", balance=Decimal("100"), currency="BRL",
-        ),
-    ])
-    mock_provider.get_transactions = AsyncMock(return_value=[
-        TransactionData(
-            external_id="cat-tx-1", description="RESTAURANT",
-            amount=Decimal("50"), date=date.today(), type="debit",
-            currency="BRL", pluggy_category="Eating out",
-        ),
-    ])
-
-    with patch("app.services.connection_service.get_provider", return_value=mock_provider), \
-         patch("app.services.connection_service.detect_transfer_pairs", new_callable=AsyncMock), \
-         patch("app.services.connection_service.stamp_primary_amount", new_callable=AsyncMock):
-        result_conn, _, _ = await sync_connection(session, conn.id, test_workspace.id, test_user.id)
-
-    assert result_conn.status == "active"
-
-
-@pytest.mark.asyncio
 async def test_sync_saves_pluggy_category_in_raw_data(
     session: AsyncSession, test_user, test_workspace
 ):

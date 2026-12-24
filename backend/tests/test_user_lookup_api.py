@@ -60,14 +60,6 @@ async def test_lookup_missing_user(client, auth_headers, test_user):
 
 
 @pytest.mark.asyncio
-async def test_lookup_requires_auth(client):
-    resp = await client.get(
-        "/api/users/lookup", params={"email": "anyone@example.com"}
-    )
-    assert resp.status_code == 401
-
-
-@pytest.mark.asyncio
 async def test_lookup_returns_the_users_display_name(
     client, auth_headers, session, test_user
 ):

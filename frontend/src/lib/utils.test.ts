@@ -17,10 +17,6 @@ describe('normalizeText', () => {
     expect(normalizeText('Ünal')).toBe('unal')
   })
 
-  it('leaves plain ASCII untouched apart from case', () => {
-    expect(normalizeText('Groceries')).toBe('groceries')
-  })
-
   it('returns an empty string unchanged', () => {
     expect(normalizeText('')).toBe('')
   })

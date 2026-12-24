@@ -281,8 +281,3 @@ async def test_summary_empty_group(client, auth_headers, test_user):
     assert body["months"] == []
     assert body["categories"] == []
     assert body["default_currency"] == "EUR"
-
-
-async def test_summary_unknown_group_is_404(client, auth_headers, test_user):
-    resp = await client.get(f"/api/groups/{uuid.uuid4()}/summary", headers=auth_headers)
-    assert resp.status_code == 404

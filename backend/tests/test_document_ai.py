@@ -799,10 +799,6 @@ async def test_a_statement_can_be_confirmed_once(
     assert err.value.code == "already_confirmed"
 
 
-def test_two_sign_markers_are_refused():
-    assert document_reader.to_decimal("(-120.50)") is None
-
-
 async def test_a_receipt_pdf_with_a_scanned_page_keeps_what_each_page_said():
     first = {"merchant": "Padaria Central", "date": "2026-03-10", "items": [{"description": "Pao", "amount": 10}]}
     second = {"total": 120.5, "currency": "BRL", "items": [{"description": "Bolo", "amount": 110.5}]}

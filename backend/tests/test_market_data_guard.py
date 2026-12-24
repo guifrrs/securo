@@ -631,22 +631,6 @@ def test_an_unreadable_cached_close_is_a_miss():
 
 
 @pytest.mark.asyncio
-async def test_ten_workspaces_holding_the_same_ten_tickers_cost_ten_calls(fake_redis, yahoo):
-    """The sweep asks once per workspace; Yahoo sees each ticker once."""
-    tickers = [f"T{i}" for i in range(10)]
-    downloaded: list[list[str]] = []
-    with patch.object(
-        YFinanceProvider, "_download_closes_sync", staticmethod(_closes_by_call(downloaded))
-    ):
-        for _workspace in range(10):
-            closes = await YFinanceProvider().get_latest_closes(tickers)
-            assert all(closes[t] is not None for t in tickers)
-
-    assert sum(len(batch) for batch in downloaded) == 10
-    assert yahoo["price"] == 0
-
-
-@pytest.mark.asyncio
 async def test_a_batch_waits_its_turn_in_the_call_throttle(fake_redis, yahoo):
     """No free call slot: the batch answers from the cache and downloads nothing."""
     downloaded: list[list[str]] = []

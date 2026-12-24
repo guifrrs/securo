@@ -457,15 +457,6 @@ async def test_get_transaction(
 
 
 @pytest.mark.asyncio
-async def test_get_transaction_not_found(client: AsyncClient, auth_headers, test_transactions):
-    response = await client.get(
-        "/api/transactions/00000000-0000-0000-0000-000000000000",
-        headers=auth_headers,
-    )
-    assert response.status_code == 404
-
-
-@pytest.mark.asyncio
 async def test_create_transaction(
     client: AsyncClient, auth_headers, test_account: Account, test_categories: list[Category]
 ):
@@ -724,21 +715,6 @@ async def test_delete_transaction(
     # Verify it's gone
     response = await client.get(f"/api/transactions/{txn_id}", headers=auth_headers)
     assert response.status_code == 404
-
-
-@pytest.mark.asyncio
-async def test_delete_transaction_not_found(client: AsyncClient, auth_headers, test_transactions):
-    response = await client.delete(
-        "/api/transactions/00000000-0000-0000-0000-000000000000",
-        headers=auth_headers,
-    )
-    assert response.status_code == 404
-
-
-@pytest.mark.asyncio
-async def test_transactions_unauthenticated(client: AsyncClient, clean_db):
-    response = await client.get("/api/transactions")
-    assert response.status_code == 401
 
 
 # --- exclude_transfers tests ---

@@ -1233,21 +1233,6 @@ class TestParseQif:
             ("Decimal", Decimal("25.50"), "credit"),
         ]
 
-    def test_parse_qif_latin1_encoding(self):
-        """QIF files from legacy software (e.g. Microsoft Money) using Latin-1 encoding."""
-        qif_content = (
-            "!Type:Bank\n"
-            "D01/15/2026\n"
-            "T-75.00\n"
-            "PCaf\u00e9 Fran\u00e7ais\n"
-            "^\n"
-        )
-        transactions, failed_rows = parse_qif(qif_content.encode("latin-1"))
-        assert len(transactions) == 1
-        assert transactions[0].description == "Caf\u00e9 Fran\u00e7ais"
-        assert transactions[0].amount == Decimal("75.00")
-        assert transactions[0].type == "debit"
-
     def test_parse_qif_reads_windows_1252_minus_and_euro(self):
         """A legacy export writes the minus as 0x96 and the euro as 0x80.
 

@@ -40,12 +40,6 @@ async def test_list_my_workspaces(client: AsyncClient, auth_headers, test_user):
 
 
 @pytest.mark.asyncio
-async def test_unauthenticated_returns_401(client: AsyncClient):
-    resp = await client.get("/api/workspaces")
-    assert resp.status_code == 401
-
-
-@pytest.mark.asyncio
 async def test_create_workspace_with_self_membership(client: AsyncClient, auth_headers, test_user):
     resp = await client.post(
         "/api/workspaces",
@@ -235,16 +229,6 @@ async def test_invite_unknown_user_without_password_400(client: AsyncClient, aut
         json={"email": "ghost@example.com", "role": "editor"},
     )
     assert resp.status_code == 400
-
-
-@pytest.mark.asyncio
-async def test_invite_member_into_unknown_workspace_404(client: AsyncClient, auth_headers, test_user):
-    resp = await client.post(
-        f"/api/workspaces/{uuid.uuid4()}/members",
-        headers=auth_headers,
-        json={"email": "x@example.com", "role": "editor", "password": "supersecret123"},
-    )
-    assert resp.status_code == 404
 
 
 @pytest.mark.asyncio

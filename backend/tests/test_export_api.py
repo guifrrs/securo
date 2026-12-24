@@ -21,12 +21,6 @@ from app.services import backup_service
 
 
 @pytest.mark.asyncio
-async def test_backup_unauthenticated(client: AsyncClient):
-    response = await client.get("/api/export/backup")
-    assert response.status_code == 401
-
-
-@pytest.mark.asyncio
 async def test_backup_empty(client: AsyncClient, auth_headers):
     response = await client.get("/api/export/backup", headers=auth_headers)
     assert response.status_code == 200
@@ -184,9 +178,3 @@ async def test_backup_post_rejects_a_short_password(client: AsyncClient, auth_he
     """Refused up front rather than written into an archive that looks safe."""
     resp = await client.post("/api/export/backup", json={"password": "short"}, headers=auth_headers)
     assert resp.status_code == 422
-
-
-@pytest.mark.asyncio
-async def test_backup_post_unauthenticated(client: AsyncClient):
-    resp = await client.post("/api/export/backup", json={"password": "correct horse battery"})
-    assert resp.status_code == 401

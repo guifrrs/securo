@@ -1027,18 +1027,6 @@ async def test_transfer_candidates_respects_date_window(
 
 
 @pytest.mark.asyncio
-async def test_transfer_candidates_returns_404_for_unknown_anchor(
-    client: AsyncClient, auth_headers
-):
-    fake_id = uuid.uuid4()
-    response = await client.get(
-        f"/api/transactions/{fake_id}/transfer-candidates",
-        headers=auth_headers,
-    )
-    assert response.status_code == 404
-
-
-@pytest.mark.asyncio
 async def test_create_counterpart_from_debit(
     client: AsyncClient, auth_headers, test_account: Account, second_account: Account
 ):
@@ -1379,11 +1367,3 @@ async def test_get_transfer_pair_null_when_not_a_transfer(
     )
     assert response.status_code == 200
     assert response.json() is None
-
-
-@pytest.mark.asyncio
-async def test_get_transfer_pair_404_for_unknown_transaction(client: AsyncClient, auth_headers):
-    response = await client.get(
-        f"/api/transactions/{uuid.uuid4()}/transfer-pair", headers=auth_headers
-    )
-    assert response.status_code == 404

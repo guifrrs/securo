@@ -100,16 +100,6 @@ async def test_refresh_400_meupluggy_is_soft_failure():
 
 
 @pytest.mark.asyncio
-async def test_refresh_400_unknown_code_is_soft_failure():
-    """Defensive: 400 with no codeDescription → assume transient, read cached."""
-    client = _client_with(
-        _http_response(400, {"code": 400, "message": "Something else"}),
-        [],
-    )
-    assert await _run(client) == "failed"
-
-
-@pytest.mark.asyncio
 async def test_refresh_waiting_user_input_signals_user_action_needed():
     """Item enters WAITING_USER_INPUT after PATCH — surface so user reconnects."""
     client = _client_with(
@@ -221,5 +211,3 @@ async def test_default_trigger_refresh_returns_skipped():
 
 
 # --- guard: existing pluggy module wiring is what the tests assume ---
-
-

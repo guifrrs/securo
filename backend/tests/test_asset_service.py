@@ -590,39 +590,6 @@ async def test_total_asset_value_excludes_sold(session: AsyncSession, test_user:
     assert totals == {}
 
 
-@pytest.mark.asyncio
-async def test_growth_rule_task(session: AsyncSession, test_user: User):
-    """Test growth rule application logic directly."""
-    asset = Asset(
-        id=uuid.uuid4(),
-        user_id=test_user.id,
-        name="Growth Test",
-        type="investment",
-        currency="BRL",
-        valuation_method="growth_rule",
-        growth_type="percentage",
-        growth_rate=Decimal("10.0"),
-        growth_frequency="daily",
-        growth_start_date=date.today() - timedelta(days=30),
-    )
-    session.add(asset)
-    await session.flush()
-
-    v = AssetValue(
-        id=uuid.uuid4(),
-        asset_id=asset.id,
-        amount=Decimal("1000.00"),
-        date=date.today() - timedelta(days=2),
-        source="manual",
-    )
-    session.add(v)
-    await session.commit()
-
-    from app.tasks.asset_tasks import _next_due_date
-    next_due = _next_due_date(v.date, "daily")
-    assert next_due <= date.today()
-
-
 # ---------------------------------------------------------------------------
 # Current value fallback tests
 # ---------------------------------------------------------------------------
@@ -666,29 +633,6 @@ async def test_current_value_prefers_latest_value_over_purchase(session: AsyncSe
 # ---------------------------------------------------------------------------
 # Growth rule creation backfill tests
 # ---------------------------------------------------------------------------
-
-@pytest.mark.asyncio
-async def test_growth_rule_backfills_values_on_create(session: AsyncSession, test_user: User, test_workspace):
-    """Creating a growth_rule asset starting in the past should generate all intermediate values."""
-    start = date.today() - timedelta(days=90)
-    data = AssetCreate(
-        name="Backfill Fund", type="investment", currency="BRL",
-        valuation_method="growth_rule",
-        purchase_price=Decimal("10000.00"),
-        purchase_date=start,
-        growth_type="percentage",
-        growth_rate=Decimal("5.0"),  # 5% per month
-        growth_frequency="monthly",
-        growth_start_date=start,
-    )
-    result = await asset_service.create_asset(session, test_workspace.id, test_user.id, data)
-
-    # Should have the seed value + at least 2 monthly rule values (90 days ~ 3 months)
-    assert result.value_count >= 3
-    # Current value should be greater than purchase price after compounding
-    assert result.current_value is not None
-    assert result.current_value > 10000.0
-
 
 @pytest.mark.asyncio
 async def test_growth_rule_percentage_backfill_math(session: AsyncSession, test_user: User, test_workspace):

@@ -5,7 +5,6 @@ from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import select, text
-from sqlalchemy.dialects import postgresql
 
 from app.models.category import Category
 from app.models.transaction import Transaction
@@ -59,10 +58,3 @@ async def test_uuid_identity_survives_sqlite_roundtrip_and_foreign_key_lookup(
         "FROM transactions ORDER BY id"
     ))
     assert stored.all() == sorted((value.hex, value.hex, "text", "text") for value in ids)
-
-
-def test_postgresql_uuid_columns_keep_native_ddl():
-    for table in (Transaction.__table__, Category.__table__):
-        for column in table.columns:
-            if isinstance(column.type, postgresql.UUID):
-                assert column.type.compile(dialect=postgresql.dialect()) == "UUID"

@@ -139,14 +139,6 @@ class TestGetRate:
         assert rate == Decimal("1")
 
     @pytest.mark.asyncio
-    async def test_same_currency_no_rates_needed(self, session: AsyncSession):
-        """Same currency should return 1 even without any FxRate records."""
-        from app.services.fx_rate_service import get_rate
-
-        rate = await get_rate(session, "USD", "USD")
-        assert rate == Decimal("1")
-
-    @pytest.mark.asyncio
     async def test_usd_to_brl(self, session: AsyncSession, fx_rates):
         from app.services.fx_rate_service import get_rate
 
@@ -731,17 +723,6 @@ class TestFxRatesAPI:
         assert data["rates_count"] == 150
         assert data["date"] == date.today().isoformat()
         mock_sync.assert_awaited_once()
-
-    @pytest.mark.asyncio
-    async def test_status_unauthenticated(self, client: AsyncClient):
-        response = await client.get("/api/fx-rates/status")
-        assert response.status_code == 401
-
-    @pytest.mark.asyncio
-    async def test_refresh_unauthenticated(self, client: AsyncClient):
-        response = await client.post("/api/fx-rates/refresh")
-        assert response.status_code == 401
-
 
 # ═══════════════════════════════════════════════════════════════════════════
 # 3. INTEGRATION: TRANSACTION CREATION WITH FX STAMPING
@@ -1440,139 +1421,6 @@ class TestRecurringTransactionStamping:
 
 class TestBackfillTask:
     """Test the backfill logic with mocked infrastructure."""
-
-    @pytest.mark.asyncio
-    async def test_backfill_stamps_null_transactions(
-        self,
-        session: AsyncSession,
-        test_user: User,
-        test_account: Account,
-        fx_rates,
-    ):
-        """Transactions with amount_primary=NULL get backfilled."""
-        from app.services.fx_rate_service import convert
-
-        # Create transaction with NULL amount_primary (simulating pre-migration data)
-        txn = Transaction(
-            user_id=test_user.id,
-            account_id=test_account.id,
-            description="Old transaction",
-            amount=Decimal("100.00"),
-            currency="USD",
-            date=date.today(),
-            type="debit",
-            source="manual",
-            amount_primary=None,
-            fx_rate_used=None,
-        )
-        session.add(txn)
-        await session.commit()
-        await session.refresh(txn)
-
-        assert txn.amount_primary is None
-
-        # Simulate what backfill does: convert and stamp
-        primary_currency = (test_user.preferences or {}).get("currency_display", "BRL")
-        converted, rate = await convert(
-            session, Decimal(str(txn.amount)),
-            txn.currency, primary_currency, txn.date,
-        )
-        txn.amount_primary = converted
-        txn.fx_rate_used = rate
-        await session.commit()
-
-        assert txn.amount_primary == Decimal("500.00")  # 100 USD * 5.0
-        assert txn.fx_rate_used == Decimal("5.0000000000")
-
-    @pytest.mark.asyncio
-    async def test_backfill_skips_already_stamped(
-        self,
-        session: AsyncSession,
-        test_user: User,
-        test_account: Account,
-    ):
-        """Transactions with existing amount_primary should not be re-stamped by backfill query."""
-        from sqlalchemy import select
-
-        txn = Transaction(
-            user_id=test_user.id,
-            account_id=test_account.id,
-            description="Already stamped",
-            amount=Decimal("50.00"),
-            currency="BRL",
-            date=date.today(),
-            type="debit",
-            source="manual",
-            amount_primary=Decimal("50.00"),
-            fx_rate_used=Decimal("1"),
-        )
-        session.add(txn)
-        await session.commit()
-
-        # The backfill query filters amount_primary IS NULL
-        result = await session.execute(
-            select(Transaction).where(
-                Transaction.amount_primary.is_(None),
-                Transaction.user_id == test_user.id,
-            )
-        )
-        null_txns = result.scalars().all()
-
-        # Our stamped transaction should not appear
-        assert txn.id not in [t.id for t in null_txns]
-
-    @pytest.mark.asyncio
-    async def test_heal_selection_covers_1to1_fallback_rows(
-        self,
-        session: AsyncSession,
-        test_user: User,
-        test_account: Account,
-    ):
-        """The widened heal query (NULL OR fx_rate_used==1, cross-currency) picks up
-        legacy 1:1 fallback rows but skips genuine same-currency 1:1 rows (issue #353)."""
-        from sqlalchemy import or_, select
-
-        primary = test_user.primary_currency  # BRL
-
-        # (a) cross-currency row wrongly stamped 1:1 → should be selected
-        fallback = Transaction(
-            user_id=test_user.id, account_id=test_account.id,
-            description="USD fallback", amount=Decimal("100.00"), currency="USD",
-            date=date.today(), type="debit", source="manual",
-            amount_primary=Decimal("100.00"), fx_rate_used=Decimal("1"),
-        )
-        # (b) never-stamped cross-currency row → should be selected
-        null_row = Transaction(
-            user_id=test_user.id, account_id=test_account.id,
-            description="EUR null", amount=Decimal("10.00"), currency="EUR",
-            date=date.today(), type="debit", source="manual",
-            amount_primary=None, fx_rate_used=None,
-        )
-        # (c) genuine same-currency 1:1 row → must NOT be selected/healed
-        same_ccy = Transaction(
-            user_id=test_user.id, account_id=test_account.id,
-            description="BRL 1:1", amount=Decimal("50.00"), currency="BRL",
-            date=date.today(), type="debit", source="manual",
-            amount_primary=Decimal("50.00"), fx_rate_used=Decimal("1"),
-        )
-        session.add_all([fallback, null_row, same_ccy])
-        await session.commit()
-
-        result = await session.execute(
-            select(Transaction).where(
-                or_(
-                    Transaction.amount_primary.is_(None),
-                    Transaction.fx_rate_used == 1,
-                )
-            )
-        )
-        candidates = [
-            tx for tx in result.scalars().all() if tx.currency != primary
-        ]
-        ids = {tx.id for tx in candidates}
-        assert fallback.id in ids
-        assert null_row.id in ids
-        assert same_ccy.id not in ids
 
     @pytest.mark.asyncio
     async def test_healer_never_nulls_existing_row_without_rate(

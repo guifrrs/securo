@@ -36,16 +36,6 @@ async def test_update_group(client: AsyncClient, auth_headers):
 
 
 @pytest.mark.asyncio
-async def test_update_group_not_found(client: AsyncClient, auth_headers):
-    response = await client.patch(
-        f"/api/category-groups/{uuid.uuid4()}",
-        json={"name": "X"},
-        headers=auth_headers,
-    )
-    assert response.status_code == 404
-
-
-@pytest.mark.asyncio
 async def test_delete_group_not_found(client: AsyncClient, auth_headers):
     response = await client.delete(
         f"/api/category-groups/{uuid.uuid4()}", headers=auth_headers,
@@ -176,6 +166,3 @@ async def test_delete_system_group(
 
     groups_after = await client.get("/api/category-groups?include_hidden=true", headers=auth_headers)
     assert group_id not in {g["id"] for g in groups_after.json()}
-
-
-

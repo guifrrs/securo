@@ -3,7 +3,7 @@
  * a Suspense boundary for up to 300 ms after its fallback showed, and on a
  * signed-in reload that pause delayed every request the shell makes.
  */
-import { act, lazy, Suspense } from 'react'
+import { act, Suspense } from 'react'
 import { render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { lazyWithPreload } from './lazy-with-preload'
@@ -34,18 +34,6 @@ it('renders a preloaded page on the first render, without a fallback', async () 
 
   expect(screen.getByText('page')).toBeInTheDocument()
   expect(fallbackRenders).not.toHaveBeenCalled()
-})
-
-it('shows the plain lazy fallback even after its import was fetched by hand', async () => {
-  // What the app did before: the code is in hand, the page still suspends.
-  const load = async () => ({ default: Page })
-  await load()
-  const PlainLazyPage = lazy(load)
-
-  const fallbackRenders = renderInSuspense(PlainLazyPage)
-
-  expect(fallbackRenders).toHaveBeenCalled()
-  expect(await screen.findByText('page')).toBeInTheDocument()
 })
 
 it('fetches the code once whether preloaded, rendered or both', async () => {

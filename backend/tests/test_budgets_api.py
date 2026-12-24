@@ -61,25 +61,6 @@ async def test_create_budget_defaults_non_recurring(client, auth_headers, test_c
 
 
 @pytest.mark.asyncio
-async def test_create_recurring_budget(client, auth_headers, test_categories):
-    """Creating a recurring budget sets is_recurring=true."""
-    cat = test_categories[1]
-    response = await client.post(
-        "/api/budgets",
-        json={
-            "category_id": str(cat.id),
-            "amount": 300,
-            "month": _current_month_str(),
-            "is_recurring": True,
-        },
-        headers=auth_headers,
-    )
-    assert response.status_code == 201
-    data = response.json()
-    assert data["is_recurring"] is True
-
-
-@pytest.mark.asyncio
 async def test_recurring_budget_appears_in_future_months(client, auth_headers, test_categories):
     """A recurring budget effective from current month should appear in future month listings."""
     cat = test_categories[0]

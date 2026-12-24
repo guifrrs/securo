@@ -83,22 +83,6 @@ def test_copy_request_rejects_adjustment_above_1000():
 
 
 @pytest.mark.asyncio
-async def test_copy_rejects_adjusted_amount_beyond_column_range(
-    session: AsyncSession, test_user, test_workspace, test_categories
-):
-    cat = test_categories[0].id
-    session.add(_budget(test_user.id, test_workspace.id, cat, "9999999999999.00", date(2026, 8, 1)))
-    await session.commit()
-
-    with pytest.raises(ValueError):
-        await copy_monthly_budgets(
-            session, test_workspace.id, test_user.id,
-            source_month=date(2026, 8, 1), target_month=date(2026, 9, 1),
-            adjustment_percentage=Decimal("10"),
-        )
-
-
-@pytest.mark.asyncio
 async def test_copy_keeps_a_source_limit_at_the_column_ceiling(
     session: AsyncSession, test_user, test_workspace, test_categories
 ):

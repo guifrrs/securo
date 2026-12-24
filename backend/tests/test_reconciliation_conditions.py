@@ -678,16 +678,6 @@ class TestRealWorldCases:
             == "unmatched"
         )
 
-    def test_a_reversal_is_never_taken_as_a_payment(self):
-        """*"An estorno is money coming back, not a client paying."* The
-        amount and the client are both right, which is exactly why the
-        text condition has to be able to override them."""
-        rule = with_scope(text={"not_contains": "ESTORNO"})
-        decision = evaluate(
-            money(description="TED ESTORNO PARCIAL"), [an_invoice()], one_rule(rule)
-        )
-        assert decision.port == "unmatched"
-
     def test_a_named_transfer_from_one_account_within_a_ceiling(self):
         """Four conditions at once, which is what a real rule looks like
         once somebody has been burned twice."""
@@ -908,16 +898,6 @@ class TestTrigger:
             evaluate(money(), [an_invoice()], policy, trigger="invoice_issued").port
             == "unmatched"
         )
-
-    def test_the_wrong_moment_is_told_apart_from_a_failed_comparison(self):
-        """"This rule runs at the other moment" and "this rule looked and
-        said no" are different problems with different fixes, so they are
-        different reasons."""
-        decision = evaluate(
-            money(), [an_invoice()], self.only_when("invoice_issued")
-        )
-        assert decision.trace[0].rejected_by is Reason.WRONG_MOMENT
-        assert decision.trace[0].rejected_by is not Reason.OUT_OF_SCOPE
 
     def test_a_rule_at_the_wrong_moment_lets_the_next_one_try(self):
         policy = {

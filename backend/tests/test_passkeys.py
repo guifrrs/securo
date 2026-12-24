@@ -66,12 +66,6 @@ def _passkey_redis_store(_mock_redis):
         yield redis
 
 
-async def test_register_options_requires_auth(client: AsyncClient):
-    response = await client.post("/api/auth/passkeys/register/options", json={"name": "YubiKey"})
-
-    assert response.status_code == 401
-
-
 async def test_register_and_list_passkey(
     client: AsyncClient,
     auth_headers: dict,

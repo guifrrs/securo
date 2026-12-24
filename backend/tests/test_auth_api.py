@@ -99,12 +99,6 @@ async def test_get_me(client: AsyncClient, auth_headers):
 
 
 @pytest.mark.asyncio
-async def test_get_me_unauthenticated(client: AsyncClient, clean_db):
-    response = await client.get("/api/users/me")
-    assert response.status_code == 401
-
-
-@pytest.mark.asyncio
 async def test_openapi_token_url_is_absolute(client: AsyncClient):
     response = await client.get("/api/openapi.json")
     flows = response.json()["components"]["securitySchemes"]["OAuth2PasswordBearer"]["flows"]

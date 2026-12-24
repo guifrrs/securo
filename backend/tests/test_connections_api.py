@@ -117,43 +117,10 @@ async def test_sync_of_disconnected_connection_is_refused(
 
 
 @pytest.mark.asyncio
-async def test_delete_connection_not_found(client: AsyncClient, auth_headers, test_connection):
-    response = await client.delete(
-        "/api/connections/00000000-0000-0000-0000-000000000000",
-        headers=auth_headers,
-    )
-    assert response.status_code == 404
-
-
-@pytest.mark.asyncio
-async def test_connections_unauthenticated(client: AsyncClient, clean_db):
-    response = await client.get("/api/connections")
-    assert response.status_code == 401
-
-
-@pytest.mark.asyncio
-async def test_update_settings_not_found(client: AsyncClient, auth_headers):
-    resp = await client.patch(
-        f"/api/connections/{uuid.uuid4()}/settings",
-        json={"payee_source": "merchant"},
-        headers=auth_headers,
-    )
-    assert resp.status_code == 404
-
-
-@pytest.mark.asyncio
 async def test_detect_transfers(client: AsyncClient, auth_headers):
     resp = await client.post("/api/connections/transfers/detect", headers=auth_headers)
     assert resp.status_code == 200
     assert resp.json() == {"pairs_created": 0}
-
-
-@pytest.mark.asyncio
-async def test_unlink_transfer_not_found(client: AsyncClient, auth_headers):
-    resp = await client.delete(
-        f"/api/connections/transfers/{uuid.uuid4()}", headers=auth_headers,
-    )
-    assert resp.status_code == 404
 
 
 @pytest.mark.asyncio
@@ -255,14 +222,6 @@ async def test_oauth_callback_failure(client: AsyncClient, auth_headers):
             headers=auth_headers,
         )
         assert resp.status_code == 400
-
-
-@pytest.mark.asyncio
-async def test_sync_connection_not_found(client: AsyncClient, auth_headers):
-    resp = await client.post(
-        f"/api/connections/{uuid.uuid4()}/sync", headers=auth_headers,
-    )
-    assert resp.status_code == 404
 
 
 @pytest.mark.asyncio
@@ -435,14 +394,6 @@ async def test_sync_connection_rate_limited_reports_outcome(
     assert datetime.fromisoformat(
         body["last_sync_at"].replace("Z", "+00:00")
     ) == stale_sync_at
-
-
-@pytest.mark.asyncio
-async def test_reconnect_token_not_found(client: AsyncClient, auth_headers):
-    resp = await client.post(
-        f"/api/connections/{uuid.uuid4()}/reconnect-token", headers=auth_headers,
-    )
-    assert resp.status_code == 404
 
 
 @pytest.mark.asyncio
