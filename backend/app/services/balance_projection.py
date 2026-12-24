@@ -8,6 +8,7 @@ plan both read balances through here, so the two never disagree.
 """
 
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -24,6 +25,7 @@ from app.models.category import Category
 from app.models.recurring_transaction import RecurringTransaction
 from app.models.transaction import Transaction
 from app.schemas.transaction_calendar import TransactionCalendarItem
+from app.services._query_filters import line_cents
 from app.services.credit_card_service import compute_effective_date
 from app.services.dashboard_service import (
     _balance_at,
@@ -43,7 +45,8 @@ from app.services.recurring_transaction_service import (
 )
 
 
-RecurringItem = tuple[TransactionCalendarItem, float, list[tuple[bool, float]]]
+# An occurrence, its signed delta and, per part, (category, signed delta of the part).
+RecurringItem = tuple[TransactionCalendarItem, float, list[tuple[Optional[Category], float]]]
 
 EventSource = Literal["recurring", "planned", "card", "other", "scenario"]
 
@@ -516,6 +519,21 @@ def _count_occurrences_before(recurring: RecurringTransaction, end: date) -> int
     ))
 
 
+def split_cents(amount: float, lines: Sequence) -> list[float]:
+    """`amount` over a split's lines in the cents the totals read for each
+    (`line_cents`), leaving out the lines in ignored categories. Rounding each
+    part on its own can tip a cent the wrong way when the parts land in
+    opposite buckets (a credit split between income and money back)."""
+    cents = line_cents(
+        Decimal(str(round(amount, 2))), [Decimal(str(line.amount)) for line in lines]
+    )
+    return [
+        float(part)
+        for line, part in zip(lines, cents)
+        if not (line.category and line.category.is_ignored)
+    ]
+
+
 async def project_recurring_items(
     session: AsyncSession,
     workspace_id: uuid.UUID,
@@ -568,17 +586,24 @@ async def project_recurring_items(
         is_transfer = bool(category and category.treat_as_transfer)
         is_ignored = bool(category and category.is_ignored)
         template_total = abs(float(rec.amount or 0))
+        parts: list[tuple[Optional[Category], float]]
         if rec.has_category_lines and rec.category_lines and template_total:
-            parts = [
-                (bool(line.category and line.category.treat_as_transfer), float(line.amount) / template_total)
-                for line in rec.category_lines
+            kept = [
+                line for line in rec.category_lines
                 if not (line.category and line.category.is_ignored)
             ]
             # Same rule as a posted split: nothing left to count is not a
             # transfer (issue #993).
-            is_transfer = bool(parts) and all(part_is_transfer for part_is_transfer, _ in parts)
+            is_transfer = bool(kept) and all(
+                line.category and line.category.treat_as_transfer for line in kept
+            )
+            sign = 1.0 if rec.type == "credit" else -1.0
+            parts = [
+                (line.category, sign * part)
+                for line, part in zip(kept, split_cents(amount_primary, rec.category_lines))
+            ]
         else:
-            parts = [(is_transfer, 1.0)]
+            parts = [(category, signed_delta)]
         if not is_ignored:
             carried_delta += _count_occurrences_before(rec, start) * signed_delta
         for occ_date in occurrences:

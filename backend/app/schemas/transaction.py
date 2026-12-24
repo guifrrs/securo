@@ -402,6 +402,11 @@ class TransactionRead(TransactionBase):
     # total adds up to the report it came from. Null on plain rows.
     matched_amount: Optional[Decimal] = None
     matched_amount_primary: Optional[Decimal] = None
+    # Set by the list when it is filtered by `income` or `expense`: what
+    # settlements take off a split credit's matched part in that total. Null
+    # when they take nothing.
+    reimbursed_part: Optional[Decimal] = None
+    reimbursed_part_primary: Optional[Decimal] = None
     # Shared-transaction view fields. Set per-request when the viewer
     # is a linked member of one of this transaction's splits but not
     # its owner. The viewer sees their share amount instead of the

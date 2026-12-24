@@ -498,6 +498,7 @@ async def test_categories(session: AsyncSession, test_user: User) -> list[Catego
             icon=icon,
             color=color,
             is_system=True,
+            is_income=name == "Receita",
         )
         session.add(cat)
         categories.append(cat)

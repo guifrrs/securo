@@ -17,7 +17,7 @@ from app.schemas.transaction_calendar import (
     TransactionCalendarItem,
     TransactionCalendarResponse,
 )
-from app.services._query_filters import reporting_date_col, reporting_date_value
+from app.services._query_filters import pnl_direction, reporting_date_col, reporting_date_value
 from app.services.admin_service import get_credit_card_accounting_mode
 from app.services.balance_projection import (
     date_range,
@@ -25,6 +25,7 @@ from app.services.balance_projection import (
     load_projection_base,
     positive_primary_amount,
     signed_balance_delta_primary,
+    split_cents,
     walk,
 )
 from app.services.dashboard_service import _get_forecast_transactions
@@ -117,7 +118,7 @@ async def get_transaction_calendar(
         if not ignored and not tx.exclude_from_pnl:
             # A split row lands part by part: its transfer-like parts in the
             # transfer bucket, the rest in income or expense.
-            for category, ratio in parts:
+            for (category, ratio), part_amount in zip(parts, _part_amounts(tx, amount_primary)):
                 if _is_transfer_part(tx, category):
                     transfer_delta = (
                         await signed_balance_delta_primary(session, tx, primary_currency)
@@ -126,12 +127,14 @@ async def get_transaction_calendar(
                     day.actual_transfer_net += transfer_delta
                     day.has_transfer = True
                 elif tx.source != "opening_balance":
-                    part_amount = amount_primary * ratio
-                    if tx.type == "credit":
+                    if pnl_direction(tx.type, category) == "income":
                         day.income += part_amount
                         day.actual_income += part_amount
                         day.has_income = True
                     else:
+                        # Money back on a spending category takes off it (#1177).
+                        if tx.type == "credit":
+                            part_amount = -part_amount
                         day.expense += part_amount
                         day.actual_expense += part_amount
                         day.has_expense = True
@@ -160,7 +163,7 @@ async def get_transaction_calendar(
         is_transfer = _is_transfer_item(tx, parts)
         ignored = is_ignored_row(tx)
         if not ignored and not tx.exclude_from_pnl:
-            for category, ratio in parts:
+            for (category, ratio), part_amount in zip(parts, _part_amounts(tx, amount_primary)):
                 if _is_transfer_part(tx, category):
                     delta = (
                         await signed_balance_delta_primary(session, tx, primary_currency)
@@ -168,20 +171,21 @@ async def get_transaction_calendar(
                     day.transfer_net += delta
                     day.projected_transfer_net += delta
                     day.has_transfer = True
-                elif tx.type == "credit":
-                    day.income += amount_primary * ratio
-                    day.projected_income += amount_primary * ratio
+                elif pnl_direction(tx.type, category) == "income":
+                    day.income += part_amount
+                    day.projected_income += part_amount
                     day.has_income = True
                 else:
-                    day.expense += amount_primary * ratio
-                    day.projected_expense += amount_primary * ratio
+                    spent = -part_amount if tx.type == "credit" else part_amount
+                    day.expense += spent
+                    day.projected_expense += spent
                     day.has_expense = True
         day.projected_count += 1
         day.items.append(
             _forecast_item(tx, activity_date, amount_primary, is_transfer, ignored)
         )
 
-    for item, signed_delta, parts in base.recurring_items:
+    for item, _signed_delta, parts in base.recurring_items:
         day = days[item.date]
         # Ignored projections stay out of every aggregate, exactly like ignored
         # actuals: out of the activity buckets here, and out of the balance deltas
@@ -189,20 +193,19 @@ async def get_transaction_calendar(
         # must not move a projected balance that will not move once it posts.
         if not item.is_ignored:
             # A split template lands part by part, like a split actual.
-            for part_is_transfer, ratio in parts:
-                part_delta = signed_delta * ratio
-                part_amount = abs(part_delta)
-                if part_is_transfer:
+            for category, part_delta in parts:
+                if category and category.treat_as_transfer:
                     day.transfer_net += part_delta
                     day.projected_transfer_net += part_delta
                     day.has_transfer = True
-                elif item.type == "credit":
-                    day.income += part_amount
-                    day.projected_income += part_amount
+                elif pnl_direction(item.type, category) == "income":
+                    day.income += part_delta
+                    day.projected_income += part_delta
                     day.has_income = True
                 else:
-                    day.expense += part_amount
-                    day.projected_expense += part_amount
+                    # A debit's delta is negative; money back is positive.
+                    day.expense -= part_delta
+                    day.projected_expense -= part_delta
                     day.has_expense = True
         day.projected_count += 1
         day.items.append(item)
@@ -310,6 +313,14 @@ def _category_parts(tx: Transaction) -> list[tuple[Optional[Category], float]]:
         for line in tx.category_lines
         if not (line.category and line.category.is_ignored)
     ]
+
+
+def _part_amounts(tx: Transaction, amount: float) -> list[float]:
+    """`amount`, what the whole of `tx` is worth, for each part of
+    `_category_parts(tx)`, in its order."""
+    if not tx.has_category_lines or not tx.category_lines or not tx.amount:
+        return [amount]
+    return split_cents(amount, tx.category_lines)
 
 
 def _is_transfer_part(tx: Transaction, category: Optional[Category]) -> bool:

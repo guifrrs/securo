@@ -63,3 +63,4 @@ Each file here records one decision about how Securo is built: what we chose, wh
 | [0079](0079-installed-rule-packs-follow-their-updates.md) | Installed built-in rule packs follow their updates, never the user's edits |
 | [0083](0083-card-credits-by-the-banks-word.md) | A card credit is a refund or a payment by the bank's word first |
 | [0085](0085-card-bill-settlement.md) | A card bill is settled by the payments made after it closes |
+| [0086](0086-the-category-decides-what-a-credit-means.md) | The category decides whether a credit is income or money back |
