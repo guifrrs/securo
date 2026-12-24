@@ -22,6 +22,16 @@ from app.services.account_service import get_account_name, get_account_with_bala
 from app.services.fx_rate_service import convert
 
 
+# The frequencies only recurring transactions have, beside the ones they share
+# with invoice schedules. Mirrors `goal-salary.ts`.
+_SALARY_PERIODS_PER_YEAR = {
+    **PERIODS_PER_YEAR,
+    "fourweekly": Decimal("13"),
+    "biennial": Decimal("1") / 2,
+    "triennial": Decimal("1") / 3,
+}
+
+
 async def _get_primary_currency(session: AsyncSession, user_id: uuid.UUID) -> str:
     user = await session.get(User, user_id)
     return user.primary_currency if user else get_settings().default_currency
@@ -170,7 +180,7 @@ async def _resolve_target(session: AsyncSession, goal: Goal) -> ResolvedTarget:
     recurring = await session.get(RecurringTransaction, goal.salary_recurring_id)
     if not recurring:
         return ResolvedTarget(goal.target_amount)
-    monthly = recurring.amount * PERIODS_PER_YEAR[recurring.frequency] / 12
+    monthly = recurring.amount * _SALARY_PERIODS_PER_YEAR[recurring.frequency] / 12
     monthly = await _convert_amount(session, monthly, recurring.currency, goal.currency)
     cent = Decimal("0.01")
     return ResolvedTarget(

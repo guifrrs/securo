@@ -1122,7 +1122,7 @@ async def propose_create_transaction(
             "description": {"type": "string", "minLength": 1, "maxLength": 500},
             "amount": {"type": "number", "exclusiveMinimum": 0},
             "type": {"type": "string", "enum": ["debit", "credit"]},
-            "frequency": {"type": "string", "enum": ["weekly", "biweekly", "monthly", "quarterly", "semiannual", "yearly"]},
+            "frequency": {"type": "string", "enum": ["weekly", "biweekly", "fourweekly", "monthly", "quarterly", "semiannual", "yearly", "biennial", "triennial"]},
             "weekend_adjustment": {
                 "type": "string",
                 "enum": ["none", "previous_friday", "next_monday"],
@@ -1276,7 +1276,7 @@ async def propose_create_recurring_transaction(
             "recurring_id": {"type": "string", "format": "uuid"},
             "description": {"type": "string", "minLength": 1, "maxLength": 500},
             "amount": {"type": "number", "exclusiveMinimum": 0},
-            "frequency": {"type": "string", "enum": ["weekly", "biweekly", "monthly", "quarterly", "semiannual", "yearly"]},
+            "frequency": {"type": "string", "enum": ["weekly", "biweekly", "fourweekly", "monthly", "quarterly", "semiannual", "yearly", "biennial", "triennial"]},
             "weekend_adjustment": {
                 "type": "string",
                 "enum": ["none", "previous_friday", "next_monday"],

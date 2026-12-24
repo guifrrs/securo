@@ -26,7 +26,7 @@ from app.core.config import get_settings
 from app.services import account_service, recurring_detector_service
 from app.services._query_filters import line_category_id, with_category_lines
 from app.services.fx_rate_service import convert_or_none
-from app.services.recurring_transaction_service import get_occurrences_in_range
+from app.services.recurring_transaction_service import get_occurrences_in_range, occurrence_rules
 
 
 def _date_matches_cadence(target_date: date, anchor_date: date, cadence: CadenceEnum) -> bool:
@@ -63,10 +63,14 @@ def _date_matches_cadence(target_date: date, anchor_date: date, cadence: Cadence
     return False
 
 
-# Manual recurring frequencies expressed as detector cadences.
+# Manual recurring frequencies expressed as detector cadences. The detector
+# reads 28-day gaps as monthly, so a bill every 4 weeks is that cadence to it.
+# It never sees two charges of a bill every 2 or 3 years in its window, so
+# those have no cadence and no detected pattern is taken for them.
 _FREQUENCY_TO_CADENCE = {
     "weekly": CadenceEnum.WEEKLY,
     "biweekly": CadenceEnum.BI_WEEKLY,
+    "fourweekly": CadenceEnum.MONTHLY,
     "monthly": CadenceEnum.MONTHLY,
     "quarterly": CadenceEnum.QUARTERLY,
     "semiannual": CadenceEnum.SEMI_ANNUAL,
@@ -409,7 +413,7 @@ async def generate_cashflow_forecast(
             range_start=today,
             range_end=end_date + timedelta(days=1),
             intended_day=r.day_of_month or r.start_date.day,
-            weekend_adjustment=r.weekend_adjustment,
+            **occurrence_rules(r),
         )
         for occ_date in occurrences:
             manual_events.setdefault(occ_date, []).append(

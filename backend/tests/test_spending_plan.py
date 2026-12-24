@@ -828,3 +828,32 @@ async def test_timeline_events_explain_every_point(
     days = len(timeline.points)
     through = 4000 + sum(e.amount for e in timeline.events) - 100 + 5
     assert timeline.safe_daily_allowance == int(through / days * 100) / 100
+
+
+@pytest.mark.asyncio
+async def test_a_business_day_salary_moves_the_projection_on_the_day_it_is_paid(
+    session: AsyncSession, test_user, test_workspace
+):
+    """The 5th business day of January 2030 is Tuesday the 8th, since the 1st is a holiday."""
+    account = Account(
+        id=uuid.uuid4(), user_id=test_user.id, workspace_id=test_workspace.id,
+        name="Checking", type="checking", balance=Decimal("0"), currency="BRL",
+    )
+    session.add(account)
+    await session.flush()
+    session.add(RecurringTransaction(
+        id=uuid.uuid4(), user_id=test_user.id, workspace_id=test_workspace.id, account_id=account.id,
+        description="Salary", amount=Decimal("5000"), currency="BRL", type="credit", frequency="monthly",
+        start_date=date(2030, 1, 5), next_occurrence=date(2030, 1, 5), day_of_month=5,
+        business_day=5, holiday_calendar="BR",
+    ))
+    await session.commit()
+
+    base = await load_projection_base(
+        session, test_workspace.id, "BRL", date(2030, 1, 1), date(2030, 2, 28), None
+    )
+
+    assert {day: delta for day, delta in base.deltas.items() if delta} == {
+        date(2030, 1, 8): 5000.0,
+        date(2030, 2, 7): 5000.0,
+    }
