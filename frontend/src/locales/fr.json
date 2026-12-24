@@ -1352,11 +1352,17 @@
     "dueDate": "Date d'échéance",
     "minimumPayment": "Minimum",
     "noChargesYet": "Aucun prélèvement pour ce cycle",
+    "noBillForMonth": "Pas de facture",
     "currentTag": "actuel",
     "overdueDays": "En retard de {{count}} jours",
     "dueIn": "Échéance dans {{count}} jours",
     "dueToday": "Échéance aujourd'hui",
     "overdue": "En retard",
+    "billPaid": "Payée",
+    "billPaidOn": "{{amount}} payés le {{date}}",
+    "billProcessing": "Paiement en cours",
+    "billPartlyPaid": "{{paid}} payés, reste {{remaining}}",
+    "billRemaining": "Reste {{amount}}",
     "cycleMissing": "Configurer le cycle",
     "cycleMissingHint": "Renseignez les jours de clôture et d'échéance du relevé pour débloquer le filtrage par cycle, les alertes d'échéance et la vue facture.",
     "ccSettingsHint": "Ces champs sont optionnels, mais les remplir débloque le filtrage par cycle, les alertes d'échéance et le rattachement des achats à la bonne facture.",
@@ -4120,7 +4126,8 @@
     "distribution": {
       "title": "Répartition des dépenses",
       "hint": "Où est passé l'argent du mois, par catégorie.",
-      "total": "Total dépensé"
+      "total": "Total dépensé",
+      "other": "Autres"
     },
     "monthResult": {
       "title": "Résultat du mois",
@@ -4136,7 +4143,8 @@
       "title": "Cartes de crédit",
       "hint": "Ce que doivent vos cartes, et le solde restant une fois payées.",
       "none": "Aucune carte de crédit ouverte.",
-      "afterPaying": "{{amount}} restants après paiement"
+      "afterPaying": "{{amount}} restants après paiement",
+      "balance": "Solde {{amount}}"
     },
     "assistant": {
       "title": "Demandez à votre agent",

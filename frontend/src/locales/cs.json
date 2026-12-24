@@ -1426,6 +1426,7 @@
     "dueDate": "Datum splatnosti",
     "minimumPayment": "Minimum",
     "noChargesYet": "V tomto cyklu zatím žádné čerpání",
+    "noBillForMonth": "Bez faktury",
     "currentTag": "nyní",
     "overdueDays": "{{count}} dní po splatnosti",
     "overdueDays_one": "{{count}} den po splatnosti",
@@ -1439,6 +1440,11 @@
     "dueIn_other": "Splatné za {{count}} dní",
     "dueToday": "Splatné dnes",
     "overdue": "Po splatnosti",
+    "billPaid": "Zaplaceno",
+    "billPaidOn": "Zaplaceno {{amount}} dne {{date}}",
+    "billProcessing": "Platba se zpracovává",
+    "billPartlyPaid": "Zaplaceno {{paid}}, zbývá {{remaining}}",
+    "billRemaining": "Zbývá {{amount}}",
     "cycleMissing": "Nastavit cyklus",
     "cycleMissingHint": "Vyplňte den uzávěrky výpisu a den splatnosti: odemknete tím filtrování podle cyklu, upozornění na splatnost a zobrazení vyúčtování.",
     "ccSettingsHint": "Tato pole jsou volitelná, ale jejich vyplněním odemknete filtrování podle cyklu, upozornění na splatnost a řazení nákupů do správného vyúčtování.",
@@ -4313,7 +4319,8 @@
     "distribution": {
       "title": "Rozložení výdajů",
       "hint": "Kam šly peníze za měsíc, podle kategorií.",
-      "total": "Celkem utraceno"
+      "total": "Celkem utraceno",
+      "other": "Ostatní"
     },
     "monthResult": {
       "title": "Výsledek měsíce",
@@ -4329,7 +4336,8 @@
       "title": "Kreditní karty",
       "hint": "Kolik dlužíte na kartách a zůstatek po jejich zaplacení.",
       "none": "Žádné otevřené kreditní karty.",
-      "afterPaying": "Po zaplacení zbude {{amount}}"
+      "afterPaying": "Po zaplacení zbude {{amount}}",
+      "balance": "Zůstatek {{amount}}"
     },
     "assistant": {
       "title": "Zeptejte se agenta",

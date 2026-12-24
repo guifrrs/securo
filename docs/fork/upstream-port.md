@@ -27,6 +27,7 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 - **Lote 4** (2026-12-06): ativos. Entraram o fechamento de preço compartilhado entre workspaces no refresh agendado (#1939, sem o laço por workspace do RLS), a venda com data futura que mantém o ativo até o dia (#2181, aplicado no `_apply_growth_rules` do fork), o gráfico de tendência que termina hoje (#2262) e o ativo fora do total a partir do dia da venda (#2266). As partes da aba de performance (#1096) e dos serviços de investido/performance ficaram de fora com ela.
 - **Lote 5** (2026-12-07): perf e infra. Entraram o pool de conexões ajustável com 503 quando esgota (#1902, feature trazida porque o #1906 depende dela), o plano de cada consulta com os valores da chamada (#1906), a conexão sem `plan_cache_mode` atrás de pooler (#1962, antes ⏭️), o JIT desligado nas conexões da API (#2176), o `parse_bool` do MCP com null (#2003), o dashboard em menos idas ao servidor (#2130, sem o argumento de reembolsos do #1776) e sem o reveal suspenso (#2131, antes ⏭️), o worker do PDF.js servido como JavaScript (#2145), o texto de erro do banco fora das respostas HTTP (#2182) e o timeout maior do nginx com aviso de 504 no sync manual (#2075). As partes de cota, instância gerenciada e aba de performance ficaram de fora.
 - **Lote 6** (2026-12-23): segurança, backup, Pluggy e previsão. Entraram o PyJWT no lugar do python-jose (#2502), o `cryptography` 50 (#2496), o `pdfjs-dist` 6 (#2497), o backup lido de um snapshot só (#2622), as parcelas que o saldo do cartão já embute contadas uma vez (#2311, #2334, #2344, #2364), a recorrente manual que vence a detectada (#2363), a data final que para a recorrente (#2353), a direção do cartão Pluggy pelo sinal (#2333, trazido porque o #2375 depende dele), Pix e compras fora de transferências e pacotes de regras que se atualizam (#2375), o payee do `operationTypeAdditionalInfo` (#2369), a fatura na moeda da conta (#2404), o agendamento pago com outro id (#2556) e o aviso de sync parcial (#2486). No fork, `balance_projection` leva essas parcelas do dia da compra para o vencimento da fatura, então os testes do upstream que esperam a dívida no calendário desde a compra foram ajustados. A coluna do #2375 é a migration `fork_004`. Ficaram de fora os reembolsos (#1776), o agente de categorização (#2332), as contas conjuntas (#1933), a classificação de crédito do banco (#2395) e o laço de RLS.
+- **Lote 7** (2026-12-24): correções e cartão. Entraram as notas preservadas ao reaplicar regras (#2654), o tipo de crédito do cartão dito pelo banco (#2395), a fatura paga, parcial ou em aberto (#2398) e o que ela destrava na página e no widget do cartão (#2528, #2534, #2537, #2558, #2582), o override de fatura contado uma vez (#2261), o crédito de ciclos anteriores abatido da fatura (#2588, #2604), as transações ignoradas fora do gráfico do ciclo (#2669), as porcentagens escondidas no modo privacidade (#2358, #2368, #2571), os gastos em barras no dashboard (#2405, trazido porque o #2571 depende dele) e o `soupsieve` 4 (#2495, com o Python 3.11.5 do #2641). As colunas são as migrations `fork_005` e `fork_006`. Ficaram de fora o cartão da cobrança nos plugins (#2034), as somas de RLS e o `docs/DESIGN.md`, que a fork não tem.
 
 ## Features
 
@@ -80,7 +81,7 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | Sugerir regra após categorizar | Depois de uma categorização rápida no dashboard, oferece criar uma regra | [#2133](https://github.com/securo-finance/securo/pull/2133) | `8e2a196a` | 🟡 Leve | ⬜ |
 | Conta no painel de transações | Cada linha do widget de transações do dashboard mostra a conta | [#2206](https://github.com/securo-finance/securo/pull/2206) | `f15dfc13` | 🟡 Leve | ⬜ |
 | Meta de quitar dívida | Meta que vai do saldo negativo até zero | [#2074](https://github.com/securo-finance/securo/pull/2074) | `3b473347` | 🟠 Médio | ⬜ |
-| Gastos em barras no dashboard | Troca a rosca do widget de gastos por barras ordenadas | [#2405](https://github.com/securo-finance/securo/pull/2405) | `472ad8f2` | 🟢 Limpo | ⬜ |
+| Gastos em barras no dashboard | Troca a rosca do widget de gastos por barras ordenadas | [#2405](https://github.com/securo-finance/securo/pull/2405) | `472ad8f2` | 🟢 Limpo | ✅ lote 7 |
 | Composição em barras nos relatórios | Troca os dois anéis por barras | [#2408](https://github.com/securo-finance/securo/pull/2408) | `cabbffcd` | 🟡 Leve | ⬜ |
 | Widget de assinaturas do cartão | Custo mensal e as cinco maiores; depende de #2141 | [#2142](https://github.com/securo-finance/securo/pull/2142) | `022f0b02` | 🟡 Leve | ⬜ |
 | Esconder transação do dashboard | Some da lista do dashboard e continua nos totais | [#2191](https://github.com/securo-finance/securo/pull/2191) | `d7cded47` | 🔴 Pesado | ⬜ |
@@ -252,34 +253,34 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | keep purchases made after the close off the closed bill | credit-cards | [#2242](https://github.com/securo-finance/securo/pull/2242) | `27fb292e` | 🟡 Leve | ✅ lote 1 |
 | refresh the unread count with the review queue | transactions | [#2297](https://github.com/securo-finance/securo/pull/2297) | `23642f23` | 🟢 Limpo | ⬜ |
 | move a held installment on its purchase day in the card's balance column | accounts | [#2344](https://github.com/securo-finance/securo/pull/2344) | `87f81079` | 🟢 Limpo | ✅ lote 6 |
-| count a bill override on one unbilled bar only | cards | [#2261](https://github.com/securo-finance/securo/pull/2261) | `6f5f2b75` | 🟢 Limpo | ⬜ |
-| tell a refund from a bill payment by what the bank says | cards | [#2395](https://github.com/securo-finance/securo/pull/2395) | `4b8697f5` | 🟠 Médio | ⬜ |
-| show whether a card's bill was paid | cards | [#2398](https://github.com/securo-finance/securo/pull/2398) | `972af94b` | 🟠 Médio | ⬜ |
+| count a bill override on one unbilled bar only | cards | [#2261](https://github.com/securo-finance/securo/pull/2261) | `6f5f2b75` | 🟢 Limpo | ✅ lote 7 |
+| tell a refund from a bill payment by what the bank says | cards | [#2395](https://github.com/securo-finance/securo/pull/2395) | `4b8697f5` | 🟠 Médio | ✅ lote 7 |
+| show whether a card's bill was paid | cards | [#2398](https://github.com/securo-finance/securo/pull/2398) | `972af94b` | 🟠 Médio | ✅ lote 7 |
 | pair a same-amount chain that only one pairing explains | transfers | [#2433](https://github.com/securo-finance/securo/pull/2433) | `f620d6e1` | 🟢 Limpo | ⬜ |
 | say when posted installments start to count | transactions | [#2489](https://github.com/securo-finance/securo/pull/2489) | `defe2945` | 🟢 Limpo | ⬜ |
 | say which readjustment percent the API would refuse | loans | [#2500](https://github.com/securo-finance/securo/pull/2500) | `34e7baba` | 🟡 Leve | ⬜ |
 | net a member's links in the viewer's currency | reimbursements | [#2505](https://github.com/securo-finance/securo/pull/2505) | `7ffb5c6c` | 🟡 Leve | ⬜ |
 | keep an opening debit out of an account's expenses | accounts | [#2521](https://github.com/securo-finance/securo/pull/2521) | `6cde7064` | 🟢 Limpo | ⬜ |
-| open the cycle that just closed on the statement close day | credit-cards | [#2528](https://github.com/securo-finance/securo/pull/2528) | `f19a9da2` | 🟢 Limpo | ⬜ |
+| open the cycle that just closed on the statement close day | credit-cards | [#2528](https://github.com/securo-finance/securo/pull/2528) | `f19a9da2` | 🟢 Limpo | ✅ lote 7 |
 | read amounts with the display locale like the transaction dialog | accounts | [#2523](https://github.com/securo-finance/securo/pull/2523) | `85214b64` | 🟡 Leve | ⬜ |
-| open the card page on the overdue unpaid bill | cards | [#2534](https://github.com/securo-finance/securo/pull/2534) | `69066337` | 🟠 Médio | ⬜ |
-| keep a "no bill" bar for a month the provider skipped | credit-cards | [#2537](https://github.com/securo-finance/securo/pull/2537) | `7788654e` | 🟢 Limpo | ⬜ |
+| open the card page on the overdue unpaid bill | cards | [#2534](https://github.com/securo-finance/securo/pull/2534) | `69066337` | 🟠 Médio | ✅ lote 7 |
+| keep a "no bill" bar for a month the provider skipped | credit-cards | [#2537](https://github.com/securo-finance/securo/pull/2537) | `7788654e` | 🟢 Limpo | ✅ lote 7 |
 | show nothing left on a loan paid off ahead of its contract | loans | [#2543](https://github.com/securo-finance/securo/pull/2543) | `1502e254` | 🟡 Leve | ⬜ |
-| lead the card page with the bill the bank published | credit-cards | [#2558](https://github.com/securo-finance/securo/pull/2558) | `34628e68` | 🟡 Leve | ⬜ |
+| lead the card page with the bill the bank published | credit-cards | [#2558](https://github.com/securo-finance/securo/pull/2558) | `34628e68` | 🟡 Leve | ✅ lote 7 |
 | show the next at-pace payment once the term is over | loans | [#2553](https://github.com/securo-finance/securo/pull/2553) | `ac073b9e` | 🟡 Leve | ⬜ |
 | file a row on a due date with two bills in its own currency | cards | [#2545](https://github.com/securo-finance/securo/pull/2545) | `8fab0b0e` | 🟢 Limpo | ⬜ |
 | forecast a member's link in the viewer's currency | reimbursements | [#2562](https://github.com/securo-finance/securo/pull/2562) | `05e3d8ff` | 🟠 Médio | ⬜ |
 | let people splits follow an amount-only edit | transactions | [#2570](https://github.com/securo-finance/securo/pull/2570) | `3b85554f` | 🟡 Leve | ⬜ |
-| take the credit left by earlier cycles off the bill total | cards | [#2588](https://github.com/securo-finance/securo/pull/2588) | `ec4dbad7` | 🟡 Leve | ⬜ |
+| take the credit left by earlier cycles off the bill total | cards | [#2588](https://github.com/securo-finance/securo/pull/2588) | `ec4dbad7` | 🟡 Leve | ✅ lote 7 |
 | show the name the person gave an account everywhere | accounts | [#2548](https://github.com/securo-finance/securo/pull/2548) | `4654b82e` | 🟠 Médio | ⬜ |
 | read transfer amounts in the display format | transactions | [#2601](https://github.com/securo-finance/securo/pull/2601) | `ef0ba19a` | 🟠 Médio | ⬜ |
-| take the carried credit off the open bill the dashboard shows | cards | [#2604](https://github.com/securo-finance/securo/pull/2604) | `b1ab4334` | 🟡 Leve | ⬜ |
+| take the carried credit off the open bill the dashboard shows | cards | [#2604](https://github.com/securo-finance/securo/pull/2604) | `b1ab4334` | 🟡 Leve | ✅ lote 7 |
 | keep the card summary amounts whole on a phone | accounts | [#2627](https://github.com/securo-finance/securo/pull/2627) | `978c1819` | 🟡 Leve | ⬜ |
 | keep a card's summary in two rows until three figures fit | accounts | [#2629](https://github.com/securo-finance/securo/pull/2629) | `cbbbd8ca` | 🟡 Leve | ⬜ |
 | read loan rates and the card limit in the display format | accounts | [#2608](https://github.com/securo-finance/securo/pull/2608) | `6d29b8fc` | 🟠 Médio | ⬜ |
 | mock useDisplayLocaleSettled in the partial sync test | accounts | [#2661](https://github.com/securo-finance/securo/pull/2661) | `dd54b1dd` | 🟡 Leve | ⬜ |
 | retain raw payee text on manual entries and installments (#2645) | transactions | [#2653](https://github.com/securo-finance/securo/pull/2653) | `01e84168` | 🟢 Limpo | ⬜ |
-| exclude ignored transactions from credit card cycle chart | accounts | [#2669](https://github.com/securo-finance/securo/pull/2669) | `03009d0a` | 🟢 Limpo | ⬜ |
+| exclude ignored transactions from credit card cycle chart | accounts | [#2669](https://github.com/securo-finance/securo/pull/2669) | `03009d0a` | 🟢 Limpo | ✅ lote 7 |
 
 ### Dashboard, relatórios, forecast, orçamentos e metas
 
@@ -333,10 +334,10 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | show the month's outflows with one sign when refunds exceed spending | dashboard | [#2477](https://github.com/securo-finance/securo/pull/2477) | `cf819566` | 🟡 Leve | ⬜ |
 | sign the expenses drill-down total like its card | dashboard | [#2479](https://github.com/securo-finance/securo/pull/2479) | `e6b5ea0b` | 🟠 Médio | ⬜ |
 | keep a pending reimbursement offset within the cents its lines count (#2475) | reports | [#2482](https://github.com/securo-finance/securo/pull/2482) | `91677867` | 🟡 Leve | ⬜ |
-| hide each category share in the spending distribution while values are hidden | dashboard | [#2571](https://github.com/securo-finance/securo/pull/2571) | `38d25fc2` | 🟡 Leve | ⬜ |
+| hide each category share in the spending distribution while values are hidden | dashboard | [#2571](https://github.com/securo-finance/securo/pull/2571) | `38d25fc2` | 🟡 Leve | ✅ lote 7 |
 | flag a net worth total that counted a currency 1:1 | reports | [#2561](https://github.com/securo-finance/securo/pull/2561) | `bbf428b5` | 🟡 Leve | ⬜ |
 | keep a limit's currency when an edit has no rate to restate it | budgets | [#2555](https://github.com/securo-finance/securo/pull/2555) | `9ac06438` | 🟢 Limpo | ⬜ |
-| lead the credit cards widget with each card's open bill | dashboard | [#2582](https://github.com/securo-finance/securo/pull/2582) | `83572f23` | 🟠 Médio | ⬜ |
+| lead the credit cards widget with each card's open bill | dashboard | [#2582](https://github.com/securo-finance/securo/pull/2582) | `83572f23` | 🟠 Médio | ✅ lote 7 |
 | keep native forecast fractions for projected_expenses | dashboard | [#2609](https://github.com/securo-finance/securo/pull/2609) | `4d02941b` | 🟡 Leve | ⬜ |
 | open the Include estimate explanation on click and tap | reports | [#2626](https://github.com/securo-finance/securo/pull/2626) | `053b8d67` | 🟢 Limpo | ⬜ |
 | read amounts in the display format | goals,budgets | [#2631](https://github.com/securo-finance/securo/pull/2631) | `1f7c1228` | 🟠 Médio | ⬜ |
@@ -373,7 +374,7 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | refuse a blank category or group name | categories | [#2616](https://github.com/securo-finance/securo/pull/2616) | `054b2f04` | 🟡 Leve | ⬜ |
 | treat a name in other case or spacing as the same bill | recurring | [#2615](https://github.com/securo-finance/securo/pull/2615) | `181ee41c` | 🟡 Leve | ⬜ |
 | say a blank name under the field, in every language | categories | [#2619](https://github.com/securo-finance/securo/pull/2619) | `acb3e59f` | 🟠 Médio | ⬜ |
-| preserve notes when reapplying non-note actions (#2650) | rules | [#2654](https://github.com/securo-finance/securo/pull/2654) | `9a6f6b86` | 🟡 Leve | ⬜ |
+| preserve notes when reapplying non-note actions (#2650) | rules | [#2654](https://github.com/securo-finance/securo/pull/2654) | `9a6f6b86` | 🟡 Leve | ✅ lote 7 |
 
 ### Câmbio, moedas e idiomas
 
@@ -493,13 +494,13 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | hide New workspace and Archive while the account is being closed | workspace | [#2087](https://github.com/securo-finance/securo/pull/2087) | `51801555` | 🟠 Médio | ⬜ |
 | let the Members header wrap on narrow screens | workspace | [#2233](https://github.com/securo-finance/securo/pull/2233) | `63974a90` | 🟢 Limpo | ✅ lote 1 |
 | return 404 on public invoice links for archived workspaces | invoices | [#2067](https://github.com/securo-finance/securo/pull/2067) | `2330eb81` | 🟢 Limpo | ✅ lote 1 |
-| hide percentages and ratios in privacy mode | privacy | [#2358](https://github.com/securo-finance/securo/pull/2358) | `4fb3ccdb` | 🟡 Leve | ⬜ |
+| hide percentages and ratios in privacy mode | privacy | [#2358](https://github.com/securo-finance/securo/pull/2358) | `4fb3ccdb` | 🟡 Leve | ✅ lote 7 |
 | keep Save on screen in the product dialog on mobile | products | [#2485](https://github.com/securo-finance/securo/pull/2485) | `a8bac623` | 🟢 Limpo | ⬜ |
 | restore the light border on shared controls | ui | [#2509](https://github.com/securo-finance/securo/pull/2509) | `4de37e5f` | 🔴 Pesado | ⬜ |
 | keep recurring invoice dialogs and their selects on screen on mobile | invoices | [#2515](https://github.com/securo-finance/securo/pull/2515) | `1dfbcb69` | 🟢 Limpo | ⬜ |
 | cap the edit recurring invoice dialog's height and scroll its body | invoices | [#2516](https://github.com/securo-finance/securo/pull/2516) | `8b2ac45c` | 🟡 Leve | ⬜ |
 | answer an unsaved setting with a null value, not 404 | admin | [#2531](https://github.com/securo-finance/securo/pull/2531) | `07e4a35a` | 🟡 Leve | ⬜ |
-| hide goal progress and asset returns in privacy mode | privacy | [#2368](https://github.com/securo-finance/securo/pull/2368) | `df2dbfa2` | 🟡 Leve | ⬜ |
+| hide goal progress and asset returns in privacy mode | privacy | [#2368](https://github.com/securo-finance/securo/pull/2368) | `df2dbfa2` | 🟡 Leve | ✅ lote 7 |
 | read a price typed with a decimal comma | products | [#2546](https://github.com/securo-finance/securo/pull/2546) | `7186f5b3` | 🟢 Limpo | ⬜ |
 | credit a settlement in a group workspace the receiver manages | groups | [#2564](https://github.com/securo-finance/securo/pull/2564) | `930e9250` | 🟡 Leve | ⬜ |
 | let the person being paid pick the account the settlement credit lands on | groups | [#2559](https://github.com/securo-finance/securo/pull/2559) | `d5b0faac` | 🟢 Limpo | ⬜ |
@@ -572,10 +573,10 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | chore(deps): update backend (non-major) | [#2458](https://github.com/securo-finance/securo/pull/2458) | `5aaa1d46` | 🟡 Leve | ⬜ |
 | chore(deps): update dependency astral-sh/uv to v0.13.15 | [#2459](https://github.com/securo-finance/securo/pull/2459) | `614e6b8c` | 🟡 Leve | ⬜ |
 | chore: release v0.27.0 | [#2501](https://github.com/securo-finance/securo/pull/2501) | `ac879f6d` | ⚪ Ignorar | ⬜ |
-| chore(deps): update dependency soupsieve to v4 [security] | [#2495](https://github.com/securo-finance/securo/pull/2495) | `090a9149` | 🟡 Leve | ⬜ |
+| chore(deps): update dependency soupsieve to v4 [security] | [#2495](https://github.com/securo-finance/securo/pull/2495) | `090a9149` | 🟡 Leve | ✅ lote 7 |
 | test(migrations): fail when two migrations share a revision id | [#2462](https://github.com/securo-finance/securo/pull/2462) | `52cf5673` | 🟢 Limpo | ⬜ |
 | test(credit-cards): pin the bill on the card's close day | [#2524](https://github.com/securo-finance/securo/pull/2524) | `e13c1ba5` | 🟢 Limpo | ⬜ |
 | test(assets): cover minor-unit quotes in the price history fill | [#2600](https://github.com/securo-finance/securo/pull/2600) | `2b4754c3` | 🟡 Leve | ⬜ |
-| chore(deps): refresh lockfiles to clear Dependabot alerts | [#2641](https://github.com/securo-finance/securo/pull/2641) | `bd614a66` | 🟠 Médio | ⬜ |
+| chore(deps): refresh lockfiles to clear Dependabot alerts | [#2641](https://github.com/securo-finance/securo/pull/2641) | `bd614a66` | 🟠 Médio | ✅ lote 7 |
 | chore: release v0.28.0 | [#2642](https://github.com/securo-finance/securo/pull/2642) | `2b507b7f` | ⚪ Ignorar | ⬜ |
 | docs: add store badges to the README | [#2671](https://github.com/securo-finance/securo/pull/2671) | `f0e411dd` | 🟡 Leve | ⬜ |

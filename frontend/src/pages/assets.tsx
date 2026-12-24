@@ -1110,8 +1110,7 @@ export default function AssetsPage() {
                       </span>
                       {profit.percentage != null && (
                         <span className="block text-[10px]">
-                          {profit.percentage >= 0 ? '+' : ''}
-                          {profit.percentage.toFixed(1)}%
+                          {mask(`${profit.percentage >= 0 ? '+' : ''}${profit.percentage.toFixed(1)}%`)}
                         </span>
                       )}
                     </span>
@@ -1160,8 +1159,7 @@ export default function AssetsPage() {
                       </span>
                       {profit.percentage != null && (
                         <span className="block text-[10px]">
-                          {profit.percentage >= 0 ? '+' : ''}
-                          {profit.percentage.toFixed(1)}%
+                          {mask(`${profit.percentage >= 0 ? '+' : ''}${profit.percentage.toFixed(1)}%`)}
                         </span>
                       )}
                     </span>
@@ -1202,7 +1200,7 @@ export default function AssetsPage() {
                 </div>
                 {/* % carteira */}
                 <div className="text-end tabular-nums text-muted-foreground">
-                  {pctOfPortfolio != null ? `${pctOfPortfolio.toFixed(1)}%` : '—'}
+                  {pctOfPortfolio != null ? mask(`${pctOfPortfolio.toFixed(1)}%`) : '—'}
                 </div>
               </>
             )}
@@ -2996,7 +2994,7 @@ function AssetDetail({
                             {change >= 0 ? '+' : ''}
                             {mask(formatCurrency(change, currency, loc))}
                           </span>
-                          {changePct != null && ` (${changePct >= 0 ? '+' : ''}${changePct.toFixed(2)}%)`}
+                          {changePct != null && ` (${mask(`${changePct >= 0 ? '+' : ''}${changePct.toFixed(2)}%`)})`}
                         </span>
                       )}
                     </div>

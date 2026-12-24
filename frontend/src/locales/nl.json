@@ -1347,11 +1347,17 @@
     "dueDate": "Vervaldatum",
     "minimumPayment": "Minimaal",
     "noChargesYet": "Nog geen kosten deze cyclus",
+    "noBillForMonth": "Geen afschrift",
     "currentTag": "nu",
     "overdueDays": "Te laat met {{count}} dagen",
     "dueIn": "Te verwachten over {{count}} dagen",
     "dueToday": "Vandaag verschuldigd",
     "overdue": "Te laat",
+    "billPaid": "Betaald",
+    "billPaidOn": "{{amount}} betaald op {{date}}",
+    "billProcessing": "Betaling wordt verwerkt",
+    "billPartlyPaid": "{{paid}} betaald, nog {{remaining}} open",
+    "billRemaining": "Nog {{amount}} open",
     "cycleMissing": "Cyclus instellen",
     "cycleMissingHint": "Vul de sluitings- en vervaldagen van het overzicht in om cyclusfiltering, vervaldatumwaarschuwingen en de factuurweergave te ontgrendelen.",
     "ccSettingsHint": "Deze velden zijn optioneel, maar door ze in te vullen worden cyclusfilters, waarschuwingen over de vervaldatum en het plaatsen van aankopen op de juiste factuur ontgrendeld.",
@@ -4107,7 +4113,8 @@
     "distribution": {
       "title": "Uitgavenverdeling",
       "hint": "Waar het geld van de maand naartoe ging, per categorie.",
-      "total": "Totaal uitgegeven"
+      "total": "Totaal uitgegeven",
+      "other": "Overig"
     },
     "monthResult": {
       "title": "Maandresultaat",
@@ -4123,7 +4130,8 @@
       "title": "Creditcards",
       "hint": "Wat je kaarten schuldig zijn, en het saldo na betaling.",
       "none": "Geen open creditcards.",
-      "afterPaying": "{{amount}} over na betaling"
+      "afterPaying": "{{amount}} over na betaling",
+      "balance": "Balans {{amount}}"
     },
     "assistant": {
       "title": "Vraag het je agent",

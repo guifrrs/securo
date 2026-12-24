@@ -1404,6 +1404,7 @@
     "dueDate": "Dátum splatnosti",
     "minimumPayment": "Minimum",
     "noChargesYet": "V tomto cykle zatiaľ žiadne čerpanie",
+    "noBillForMonth": "Bez faktúry",
     "currentTag": "teraz",
     "overdueDays": "{{count}} dní po splatnosti",
     "overdueDays_one": "{{count}} deň po splatnosti",
@@ -1417,6 +1418,11 @@
     "dueIn_other": "Splatné o {{count}} dní",
     "dueToday": "Splatné dnes",
     "overdue": "Po splatnosti",
+    "billPaid": "Zaplatené",
+    "billPaidOn": "Zaplatené {{amount}} dňa {{date}}",
+    "billProcessing": "Platba sa spracúva",
+    "billPartlyPaid": "Zaplatené {{paid}}, zostáva {{remaining}}",
+    "billRemaining": "Zostáva {{amount}}",
     "cycleMissing": "Nastaviť cyklus",
     "cycleMissingHint": "Vyplň deň uzávierky výpisu a deň splatnosti — odomkneš tým filtrovanie podľa cyklu, upozornenia na splatnosť a zobrazenie vyúčtovania.",
     "ccSettingsHint": "Tieto polia sú voliteľné, ale ich vyplnením odomkneš filtrovanie podľa cyklu, upozornenia na splatnosť a zaraďovanie nákupov do správneho vyúčtovania.",
@@ -4297,7 +4303,8 @@
     "distribution": {
       "title": "Rozdelenie výdavkov",
       "hint": "Kam išli peniaze za mesiac, podľa kategórií.",
-      "total": "Spolu minuté"
+      "total": "Spolu minuté",
+      "other": "Ostatné"
     },
     "monthResult": {
       "title": "Výsledok mesiaca",
@@ -4313,7 +4320,8 @@
       "title": "Kreditné karty",
       "hint": "Koľko dlžíte na kartách a zostatok po ich zaplatení.",
       "none": "Žiadne otvorené kreditné karty.",
-      "afterPaying": "Po zaplatení zostane {{amount}}"
+      "afterPaying": "Po zaplatení zostane {{amount}}",
+      "balance": "Zostatok {{amount}}"
     },
     "assistant": {
       "title": "Opýtajte sa agenta",

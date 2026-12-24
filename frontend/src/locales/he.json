@@ -1361,11 +1361,17 @@
     "dueDate": "תאריך חיוב",
     "minimumPayment": "מינימום",
     "noChargesYet": "אין עדיין חיובים במחזור זה",
+    "noBillForMonth": "אין חשבון",
     "currentTag": "עכשיו",
     "overdueDays": "באיחור של {{count}} ימים",
     "dueIn": "לתשלום בעוד {{count}} ימים",
     "dueToday": "לתשלום היום",
     "overdue": "באיחור",
+    "billPaid": "שולם",
+    "billPaidOn": "{{amount}} שולמו ב-{{date}}",
+    "billProcessing": "התשלום בעיבוד",
+    "billPartlyPaid": "{{paid}} שולמו, נותרו {{remaining}}",
+    "billRemaining": "נותרו {{amount}}",
     "cycleMissing": "הגדרת מחזור",
     "cycleMissingHint": "מלאו את ימי סגירת החשבון והחיוב כדי לאפשר סינון לפי מחזור, התראות על מועד חיוב ותצוגת החיוב.",
     "ccSettingsHint": "שדות אלה אופציונליים, אך מילויים מאפשר סינון לפי מחזור, התראות על מועד חיוב ושיוך רכישות לחיוב הנכון.",
@@ -4143,7 +4149,8 @@
     "distribution": {
       "title": "פילוח הוצאות",
       "hint": "לאן הלך הכסף החודש, לפי קטגוריה.",
-      "total": "סך ההוצאות"
+      "total": "סך ההוצאות",
+      "other": "אחר"
     },
     "monthResult": {
       "title": "תוצאת החודש",
@@ -4159,7 +4166,8 @@
       "title": "כרטיסי אשראי",
       "hint": "כמה הכרטיסים חייבים, והיתרה שתישאר אחרי התשלום.",
       "none": "אין כרטיסי אשראי פתוחים.",
-      "afterPaying": "יישארו {{amount}} אחרי התשלום"
+      "afterPaying": "יישארו {{amount}} אחרי התשלום",
+      "balance": "יתרה {{amount}}"
     },
     "assistant": {
       "title": "שאלו את הסוכן",
