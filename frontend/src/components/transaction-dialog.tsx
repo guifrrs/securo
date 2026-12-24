@@ -217,6 +217,7 @@ export function TransactionDialog({
     type?: string
     currency?: string
     secured_asset_id?: string | null
+    connection_id?: string | null
   }[]
   recurringMatch?: RecurringTransaction
   onSave: (
@@ -675,6 +676,7 @@ function TransactionForm({
     type?: string
     currency?: string
     secured_asset_id?: string | null
+    connection_id?: string | null
   }[]
   recurringMatch?: RecurringTransaction
   onSave: (
@@ -801,6 +803,7 @@ function TransactionForm({
   // the transaction's own amount and status.
   const [isInstallment, setIsInstallment] = useState(false)
   const [installmentCount, setInstallmentCount] = useState('2')
+  const [postAllInstallments, setPostAllInstallments] = useState(false)
   const [installmentFrequency, setInstallmentFrequency] =
     useState<NonNullable<InstallmentSeriesInput['frequency']>>('monthly')
   // Optional split-with-group payload. `null` = leave splits as-is on
@@ -1233,7 +1236,7 @@ function TransactionForm({
     enabled: isCreating,
   })
   const allowedExtensions = useMemo(
-    () => attachmentSettings?.allowed_extensions ?? ['jpg', 'jpeg', 'png', 'webp', 'gif', 'heic', 'pdf', 'xml'],
+    () => attachmentSettings?.allowed_extensions ?? ['jpg', 'jpeg', 'png', 'webp', 'gif', 'heic', 'pdf', 'xml', 'csv'],
     [attachmentSettings?.allowed_extensions],
   )
   const maxFileSize = (attachmentSettings?.max_file_size_mb ?? 10) * 1024 * 1024
@@ -1483,6 +1486,7 @@ function TransactionForm({
                 installmentCount,
                 installmentFrequency,
                 status,
+                installmentsStatus: postAllInstallments && !selectedAccount?.connection_id ? 'posted' : 'pending',
               })
             : undefined
         onSave(
@@ -2355,6 +2359,26 @@ function TransactionForm({
                     onChange={(e) => setInstallmentCount(e.target.value)}
                   />
                 </div>
+                {!selectedAccount?.connection_id && (
+                  <label
+                    htmlFor={`${id}-installment-post-all`}
+                    className="col-span-2 flex items-start gap-2 cursor-pointer"
+                  >
+                    <input
+                      id={`${id}-installment-post-all`}
+                      type="checkbox"
+                      checked={postAllInstallments}
+                      onChange={(e) => setPostAllInstallments(e.target.checked)}
+                      className="mt-0.5 rounded border-gray-300"
+                    />
+                    <span className="text-sm">
+                      {t('transactions.installmentPostAll')}
+                      <span className="block text-xs text-muted-foreground">
+                        {t('transactions.installmentPostAllHint')}
+                      </span>
+                    </span>
+                  </label>
+                )}
               </div>
             )}
           </div>
@@ -2577,6 +2601,7 @@ function MortgagePaymentEditor({
     type?: string
     currency?: string
     secured_asset_id?: string | null
+    connection_id?: string | null
   }[]
 }) {
   const { t } = useTranslation()
