@@ -10,6 +10,8 @@ import i18n from 'i18next'
  * spell a number into the sentence are matched by `MESSAGE_PATTERNS` instead.
  */
 const KNOWN_MESSAGES: Record<string, string> = {
+  'This recurring transaction has already ended. Move its end date to turn it back on.': 'recurring.alreadyEnded',
+  'end_date cannot be before start_date': 'recurring.endBeforeStart',
   'Enter a valid http or https endpoint URL': 'agents.connections.baseUrlInvalid',
   'Cannot change amount or date on a synchronized transaction': 'transactions.syncedAmountDateError',
   'A category split needs at least two lines': 'categoryLines.errors.tooFewLines',

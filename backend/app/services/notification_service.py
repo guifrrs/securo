@@ -403,7 +403,7 @@ async def _check_connections(session: AsyncSession, workspace: Workspace) -> Non
 
 async def _check_recurring(session: AsyncSession, workspace: Workspace) -> None:
     """Bills due days ago that the hourly generation left behind, whatever stopped it."""
-    from app.services.recurring_transaction_service import adjust_weekend_date
+    from app.services.recurring_transaction_service import effective_date_for
 
     wanted: list[_Wanted] = []
     if _has(workspace, RECURRING_FAILED):
@@ -424,7 +424,7 @@ async def _check_recurring(session: AsyncSession, workspace: Workspace) -> None:
                 )
             )
         ).scalars().all()
-        bills = [b for b in bills if adjust_weekend_date(b.next_occurrence, b.weekend_adjustment) <= late]
+        bills = [b for b in bills if effective_date_for(b, b.next_occurrence) <= late]
         if bills:
             recipients = await _recipients(session, workspace.id, RECURRING_FAILED)
             wanted = [

@@ -25,8 +25,13 @@ describe('salaryTarget', () => {
     expect(salaryTarget(salary, 6)).toBe(83804.28)
   })
 
-  it('normalizes weekly pay over a year, not four weeks a month', () => {
-    expect(salaryTarget(recurring({ amount: 1000, frequency: 'weekly' }), 6)).toBe(26000)
+  it.each([
+    ['weekly', 26000],
+    ['fourweekly', 6500],
+    ['biennial', 250],
+    ['triennial', 166.67],
+  ] as const)('normalizes %s pay over a year, not four weeks a month', (frequency, target) => {
+    expect(salaryTarget(recurring({ amount: 1000, frequency }), 6)).toBe(target)
   })
 })
 

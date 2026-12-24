@@ -797,16 +797,25 @@ async def test_salary_goal_follows_salary_changes(
 
 
 @pytest.mark.asyncio
-async def test_salary_goal_normalizes_weekly_pay_to_monthly(
-    client: AsyncClient, auth_headers: dict, test_account: Account
+@pytest.mark.parametrize(
+    ("frequency", "monthly", "target"),
+    [
+        ("weekly", "4333.33", "26000.00"),
+        ("fourweekly", "1083.33", "6500.00"),
+        ("biennial", "41.67", "250.00"),
+        ("triennial", "27.78", "166.67"),
+    ],
+)
+async def test_salary_goal_normalizes_pay_to_monthly(
+    client: AsyncClient, auth_headers: dict, test_account: Account, frequency: str, monthly: str, target: str
 ):
     recurring_id = await _create_recurring(
-        client, auth_headers, test_account, amount="1000.00", frequency="weekly"
+        client, auth_headers, test_account, amount="1000.00", frequency=frequency
     )
     data = await _create_salary_goal(client, auth_headers, recurring_id, 6)
 
-    assert data["monthly_salary"] == "4333.33"
-    assert data["target_amount"] == "26000.00"
+    assert data["monthly_salary"] == monthly
+    assert data["target_amount"] == target
 
 
 @pytest.mark.asyncio

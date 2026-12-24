@@ -84,6 +84,12 @@ const netflix: RecurringTransaction = {
   next_occurrence: '2026-04-01',
   amount_primary: null,
   fx_rate_used: null,
+  business_day: null,
+  count_saturdays: false,
+  holiday_calendar: null,
+  grace_days: 0,
+  match_keywords: null,
+  amount_tolerance_percent: 0,
 }
 
 const gym: RecurringTransaction = {
@@ -187,7 +193,10 @@ describe('Recurring price history', () => {
         normalizer: (value) => value,
       }),
     ).toBeInTheDocument()
-    expect(within(seriesRow('Netflix')).getByText('4/1/2026')).toBeInTheDocument()
+    // The next date column (description, amount, frequency, next date, ...);
+    // the name cell repeats the date for phones.
+    const nextDateCell = within(seriesRow('Netflix')).getAllByRole('cell')[3]
+    expect(within(nextDateCell).getByText('4/1/2026')).toBeInTheDocument()
   })
 
   it('shows an error instead of unnamed recent events when the series list fails', async () => {
