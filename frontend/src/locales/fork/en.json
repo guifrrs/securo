@@ -18,7 +18,10 @@
     "paid": "Bill paid"
   },
   "assets": {
-    "chartSelectHint": "Click a legend item to view it alone. Click again to show all."
+    "chartSelectHint": "Click a legend item to view it alone. Click again to show all.",
+    "valueIsReturn": "The change is a gain or loss",
+    "valueIsReturnHint": "Leave it off when you deposited or withdrew money.",
+    "valueReturnBadge": "Return"
   },
   "spendingPlan": {
     "title": "Daily plan",

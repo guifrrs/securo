@@ -254,6 +254,7 @@ async def test_performance_compares_manual_asset_with_benchmark(
     session.add_all(
         [
             AssetValue(
+                is_return=True,
                 asset_id=asset.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("100"),
@@ -261,6 +262,7 @@ async def test_performance_compares_manual_asset_with_benchmark(
                 source="manual",
             ),
             AssetValue(
+                is_return=True,
                 asset_id=asset.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("110"),
@@ -341,6 +343,7 @@ async def test_a_split_is_not_a_loss_when_the_price_drops_with_it(
     ):
         session.add(
             AssetValue(
+                is_return=True,
                 asset_id=asset.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("1000"),
@@ -383,6 +386,7 @@ async def _flat_brl_fund(session: AsyncSession, user: User, workspace, start: da
     await session.flush()
     session.add_all(
         AssetValue(
+            is_return=True,
             asset_id=asset.id,
             workspace_id=workspace.id,
             amount=Decimal("100"),
@@ -468,6 +472,7 @@ async def test_benchmark_converts_on_dates_only_another_benchmark_adds(
     await session.flush()
     session.add_all(
         AssetValue(
+            is_return=True,
             asset_id=asset.id,
             workspace_id=test_workspace.id,
             amount=Decimal("100"),
@@ -567,6 +572,7 @@ async def test_later_manual_asset_is_a_contribution_not_performance(
     session.add_all(
         [
             AssetValue(
+                is_return=True,
                 asset_id=first.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("100"),
@@ -574,6 +580,7 @@ async def test_later_manual_asset_is_a_contribution_not_performance(
                 source="manual",
             ),
             AssetValue(
+                is_return=True,
                 asset_id=first.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("100"),
@@ -581,6 +588,7 @@ async def test_later_manual_asset_is_a_contribution_not_performance(
                 source="manual",
             ),
             AssetValue(
+                is_return=True,
                 asset_id=second.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("50"),
@@ -588,6 +596,7 @@ async def test_later_manual_asset_is_a_contribution_not_performance(
                 source="manual",
             ),
             AssetValue(
+                is_return=True,
                 asset_id=second.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("50"),
@@ -638,6 +647,7 @@ async def test_risk_starts_when_the_scope_has_an_observed_valuation(
     session.add_all(
         [
             AssetValue(
+                is_return=True,
                 asset_id=asset.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("100"),
@@ -645,6 +655,7 @@ async def test_risk_starts_when_the_scope_has_an_observed_valuation(
                 source="manual",
             ),
             AssetValue(
+                is_return=True,
                 asset_id=asset.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("110"),
@@ -712,6 +723,7 @@ async def test_risk_uses_the_same_full_window_for_portfolio_and_benchmark(
     ]
     session.add_all(
         AssetValue(
+            is_return=True,
             asset_id=asset.id,
             workspace_id=test_workspace.id,
             amount=value,
@@ -779,6 +791,7 @@ async def test_risk_uses_the_same_weekday_observations_for_a_sparse_benchmark(
     await session.flush()
     session.add_all(
         AssetValue(
+            is_return=True,
             asset_id=asset.id,
             workspace_id=test_workspace.id,
             amount=Decimal("1000")
@@ -841,6 +854,7 @@ async def test_risk_keeps_a_changed_weekend_observation(
     await session.flush()
     session.add_all(
         AssetValue(
+            is_return=True,
             asset_id=asset.id,
             workspace_id=test_workspace.id,
             amount=amount,
@@ -900,6 +914,7 @@ async def test_portfolio_risk_keeps_the_requested_window_end(
     await session.flush()
     session.add_all(
         AssetValue(
+            is_return=True,
             asset_id=asset.id,
             workspace_id=test_workspace.id,
             amount=Decimal("1000")
@@ -966,6 +981,7 @@ async def test_sparse_benchmark_uses_the_portfolio_risk_calendar(
     await session.flush()
     session.add_all(
         AssetValue(
+            is_return=True,
             asset_id=asset.id,
             workspace_id=test_workspace.id,
             amount=Decimal("1000")
@@ -1032,6 +1048,7 @@ async def test_a_benchmark_whose_last_close_is_yesterday_keeps_its_1y_annualized
     await session.flush()
     session.add_all(
         AssetValue(
+            is_return=True,
             asset_id=asset.id,
             workspace_id=test_workspace.id,
             amount=Decimal("1000") + Decimal(index) / 4 - Decimal(index % 5),
@@ -1114,6 +1131,7 @@ async def test_sparse_synced_history_jumps_to_time_weighted_return(
     session.add_all(
         [
             AssetValue(
+                is_return=True,
                 asset_id=first.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("100"),
@@ -1122,6 +1140,7 @@ async def test_sparse_synced_history_jumps_to_time_weighted_return(
                 source="sync",
             ),
             AssetValue(
+                is_return=True,
                 asset_id=second.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("100"),
@@ -1130,6 +1149,7 @@ async def test_sparse_synced_history_jumps_to_time_weighted_return(
                 source="sync",
             ),
             AssetValue(
+                is_return=True,
                 asset_id=first.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("107.75"),
@@ -1138,6 +1158,7 @@ async def test_sparse_synced_history_jumps_to_time_weighted_return(
                 source="sync",
             ),
             AssetValue(
+                is_return=True,
                 asset_id=second.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("103.875"),
@@ -1221,6 +1242,7 @@ async def test_synced_fixed_income_rebalance_is_not_performance(
     session.add_all(
         [
             AssetValue(
+                is_return=True,
                 asset_id=original.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("7116.87"),
@@ -1228,6 +1250,7 @@ async def test_synced_fixed_income_rebalance_is_not_performance(
                 source="pluggy",
             ),
             AssetValue(
+                is_return=True,
                 asset_id=original.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("2116.96"),
@@ -1235,6 +1258,7 @@ async def test_synced_fixed_income_rebalance_is_not_performance(
                 source="pluggy",
             ),
             AssetValue(
+                is_return=True,
                 asset_id=replacements[0].id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("3009.32"),
@@ -1242,6 +1266,7 @@ async def test_synced_fixed_income_rebalance_is_not_performance(
                 source="pluggy",
             ),
             AssetValue(
+                is_return=True,
                 asset_id=replacements[1].id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("540.92"),
@@ -1294,6 +1319,7 @@ async def test_synced_equity_decline_remains_negative_performance(
     session.add_all(
         [
             AssetValue(
+                is_return=True,
                 asset_id=asset.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("100"),
@@ -1301,6 +1327,7 @@ async def test_synced_equity_decline_remains_negative_performance(
                 source="pluggy",
             ),
             AssetValue(
+                is_return=True,
                 asset_id=asset.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("90"),
@@ -1627,6 +1654,7 @@ async def test_performance_ends_on_the_workspace_today(
     session.add_all(
         [
             AssetValue(
+                is_return=True,
                 asset_id=asset.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal(amount),
@@ -1676,6 +1704,7 @@ async def test_synced_position_top_up_is_a_contribution_not_performance(
     ]
     session.add_all(
         AssetValue(
+            is_return=True,
             asset_id=asset.id,
             workspace_id=test_workspace.id,
             amount=amount,
@@ -1728,6 +1757,7 @@ async def test_synced_ledger_counts_purchases_exactly(
     await session.flush()
     session.add_all(
         AssetValue(
+            is_return=True,
             asset_id=asset.id,
             workspace_id=test_workspace.id,
             amount=Decimal(amount),
@@ -1814,6 +1844,7 @@ async def test_observed_boundary_keeps_holdings_present_at_the_requested_start(
     session.add_all(
         [
             AssetValue(
+                is_return=True,
                 asset_id=older.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("100"),
@@ -1821,6 +1852,7 @@ async def test_observed_boundary_keeps_holdings_present_at_the_requested_start(
                 source="manual",
             ),
             AssetValue(
+                is_return=True,
                 asset_id=older.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("110"),
@@ -1828,6 +1860,7 @@ async def test_observed_boundary_keeps_holdings_present_at_the_requested_start(
                 source="manual",
             ),
             AssetValue(
+                is_return=True,
                 asset_id=newer.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("100"),
@@ -1835,6 +1868,7 @@ async def test_observed_boundary_keeps_holdings_present_at_the_requested_start(
                 source="manual",
             ),
             AssetValue(
+                is_return=True,
                 asset_id=newer.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("105"),
@@ -1858,7 +1892,7 @@ async def test_holding_without_price_history_does_not_flatten_the_others(
     session: AsyncSession, test_user: User, test_workspace
 ):
     """Issue #2506: one holding bought long ago whose only stored value is
-    today's moves the observation boundary to today. The other holdings'
+    today's must not move the observation boundary to today. The other holdings'
     daily prices before it are still the portfolio's path, not one straight
     line from the start to today."""
     start, end = date(2026, 1, 1), date(2026, 1, 11)
@@ -1894,6 +1928,7 @@ async def test_holding_without_price_history_does_not_flatten_the_others(
             price = Decimal("100") + step * offset
             rows.append(
                 AssetValue(
+                    is_return=True,
                     asset_id=asset.id,
                     workspace_id=test_workspace.id,
                     amount=price * 10,
@@ -1912,6 +1947,7 @@ async def test_holding_without_price_history_does_not_flatten_the_others(
             date=start,
         ),
         AssetValue(
+            is_return=True,
             asset_id=new.id,
             workspace_id=test_workspace.id,
             amount=Decimal("600"),
@@ -1927,18 +1963,14 @@ async def test_holding_without_price_history_does_not_flatten_the_others(
         session, test_workspace.id, test_user.id, "BRL", [], "3m", end_date=end
     )
 
-    # The holding without history still limits the observed window.
-    assert result.valuation_start_date == end
+    # The holding without history joins on its first price, so it neither limits
+    # the observed window nor drops its gain since the purchase on that day.
+    assert result.valuation_start_date == start
     by_date = {point.date: point.portfolio for point in result.points}
-    # Every day the other holdings were priced is on the chart: the book is
-    # 2500 + 5 a day (the new holding at its cost until it is valued).
-    for offset in range(1, (end - start).days):
+    for offset in range(1, (end - start).days + 1):
         day = start + timedelta(days=offset)
-        assert by_date[day] == pytest.approx(5 * offset / 2500 * 100, abs=1e-6)
-    # The new holding's first value still counts, on the day it is observed.
-    assert result.portfolio_return == pytest.approx(
-        (2500 + 5 * 10 + 100) / 2500 * 100 - 100, abs=1e-6
-    )
+        assert by_date[day] == pytest.approx(5 * offset / 2000 * 100, abs=1e-6)
+    assert result.portfolio_return == pytest.approx(2.5, abs=1e-6)
 
 
 @pytest.mark.asyncio
@@ -1982,6 +2014,7 @@ async def test_restored_days_skip_a_synced_purchase_not_yet_in_its_snapshot(
     def value(asset: Asset, on: date, amount: int, source: str) -> AssetValue:
         price = Decimal(amount) if source == "market" else None
         return AssetValue(
+            is_return=True,
             asset_id=asset.id, workspace_id=ws, amount=Decimal(amount),
             price=price, date=on, source=source,
         )
@@ -2101,6 +2134,7 @@ async def test_a_holding_reported_gone_leaves_with_what_its_trades_still_hold(
     )
     session.add_all(
         AssetValue(
+            is_return=True,
             asset_id=asset.id,
             workspace_id=test_workspace.id,
             amount=Decimal(value[1]),
@@ -2143,6 +2177,7 @@ async def test_placeholder_after_partial_redemption_is_not_a_valuation(
     await session.flush()
     session.add_all(
         AssetValue(
+            is_return=True,
             asset_id=asset.id,
             workspace_id=test_workspace.id,
             amount=Decimal(amount),
@@ -2226,6 +2261,7 @@ async def test_active_collection_filters_portfolio_assets(
     session.add_all(
         [
             AssetValue(
+                is_return=True,
                 asset_id=included.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("100"),
@@ -2233,6 +2269,7 @@ async def test_active_collection_filters_portfolio_assets(
                 source="manual",
             ),
             AssetValue(
+                is_return=True,
                 asset_id=included.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("110"),
@@ -2240,6 +2277,7 @@ async def test_active_collection_filters_portfolio_assets(
                 source="manual",
             ),
             AssetValue(
+                is_return=True,
                 asset_id=excluded.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("100"),
@@ -2247,6 +2285,7 @@ async def test_active_collection_filters_portfolio_assets(
                 source="manual",
             ),
             AssetValue(
+                is_return=True,
                 asset_id=excluded.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("200"),
@@ -2296,6 +2335,7 @@ async def test_multiple_benchmarks_share_one_portfolio_series(
     session.add_all(
         [
             AssetValue(
+                is_return=True,
                 asset_id=asset.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("100"),
@@ -2303,6 +2343,7 @@ async def test_multiple_benchmarks_share_one_portfolio_series(
                 source="manual",
             ),
             AssetValue(
+                is_return=True,
                 asset_id=asset.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("110"),
@@ -2411,6 +2452,7 @@ async def test_custom_scope_unites_whole_wallets_and_individual_assets(
         session.add_all(
             [
                 AssetValue(
+                    is_return=True,
                     asset_id=asset.id,
                     workspace_id=test_workspace.id,
                     amount=Decimal("100"),
@@ -2418,6 +2460,7 @@ async def test_custom_scope_unites_whole_wallets_and_individual_assets(
                     source="manual",
                 ),
                 AssetValue(
+                    is_return=True,
                     asset_id=asset.id,
                     workspace_id=test_workspace.id,
                     amount=Decimal(final_value),
@@ -2482,6 +2525,7 @@ async def test_selling_and_buying_back_the_same_day_keeps_the_days_move(
     for when, price in ((day0, "100"), (day1, "110")):
         session.add(
             AssetValue(
+                is_return=True,
                 asset_id=asset.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal(price) * 10,
@@ -2514,6 +2558,7 @@ async def _fund_up_in_january(session: AsyncSession, user: User, workspace) -> N
     await session.flush()
     session.add_all(
         AssetValue(
+            is_return=True,
             asset_id=asset.id,
             workspace_id=workspace.id,
             amount=Decimal(amount),
@@ -2736,6 +2781,7 @@ async def test_custom_benchmark_mixed_fx_conversion(
     session.add_all(
         [
             AssetValue(
+                is_return=True,
                 asset_id=asset.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("100"),
@@ -2743,6 +2789,7 @@ async def test_custom_benchmark_mixed_fx_conversion(
                 source="manual",
             ),
             AssetValue(
+                is_return=True,
                 asset_id=asset.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("100"),
@@ -2982,6 +3029,7 @@ async def test_custom_benchmark_fx_return_is_invariant_to_weekend_comparison_ben
     session.add_all(
         [
             AssetValue(
+                is_return=True,
                 asset_id=asset.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("100"),
@@ -2989,6 +3037,7 @@ async def test_custom_benchmark_fx_return_is_invariant_to_weekend_comparison_ben
                 source="manual",
             ),
             AssetValue(
+                is_return=True,
                 asset_id=asset.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("100"),
@@ -3109,6 +3158,7 @@ def _lagging_buy_fixture(ws, user_id, *, with_priced: bool, fee: Decimal = Decim
     def value(asset: Asset, on: date, amount: int, source: str) -> AssetValue:
         price = Decimal(amount) if source == "market" else None
         return AssetValue(
+            is_return=True,
             asset_id=asset.id, workspace_id=ws, amount=Decimal(amount),
             price=price, date=on, source=source,
         )
@@ -3230,6 +3280,7 @@ async def _stock_bought_at(
     for when, price in prices:
         session.add(
             AssetValue(
+                is_return=True,
                 asset_id=asset.id,
                 workspace_id=workspace.id,
                 amount=Decimal(price) * 10,
@@ -3327,6 +3378,7 @@ async def test_max_period_with_one_valuation_is_dated_from_it(
     await session.flush()
     session.add(
         AssetValue(
+            is_return=True,
             asset_id=asset.id,
             workspace_id=test_workspace.id,
             amount=Decimal("100"),
@@ -3368,6 +3420,7 @@ async def test_max_period_of_a_manual_holding_starts_at_its_purchase_cost(
     session.add_all(
         [
             AssetValue(
+                is_return=True,
                 asset_id=asset.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal(amount),

@@ -3183,6 +3183,7 @@ function AssetDetail({
 
   const [valueAmount, setValueAmount] = useState('')
   const [valueDate, setValueDate] = useState(localDateString)
+  const [valueIsReturn, setValueIsReturn] = useState(false)
 
   const { data: values, isLoading: valuesLoading } = useQuery({
     queryKey: ['asset-values', assetId],
@@ -3256,7 +3257,7 @@ function AssetDetail({
   }, [values, purchasePrice, purchaseDate, assetId])
 
   const addValueMutation = useMutation({
-    mutationFn: ({ assetId: id, ...data }: { assetId: string; amount: number; date: string }) =>
+    mutationFn: ({ assetId: id, ...data }: { assetId: string; amount: number; date: string; is_return: boolean }) =>
       assets.addValue(id, data),
     onSuccess: () => {
       queryClient.refetchQueries({ queryKey: ['assets'] })
@@ -3265,7 +3266,9 @@ function AssetDetail({
       queryClient.refetchQueries({ queryKey: ['portfolio-trend'] })
       queryClient.refetchQueries({ queryKey: ['dashboard'] })
       queryClient.invalidateQueries({ queryKey: ['asset-performance'] })
+      queryClient.invalidateQueries({ queryKey: ['portfolio-invested'] })
       setValueAmount('')
+      setValueIsReturn(false)
       toast.success(t('assets.valueAdded'))
     },
     onError: (e) => toast.error(assetErrorMessage(e, t('common.error'))),
@@ -3280,6 +3283,7 @@ function AssetDetail({
       queryClient.refetchQueries({ queryKey: ['portfolio-trend'] })
       queryClient.refetchQueries({ queryKey: ['dashboard'] })
       queryClient.invalidateQueries({ queryKey: ['asset-performance'] })
+      queryClient.invalidateQueries({ queryKey: ['portfolio-invested'] })
       toast.success(t('assets.valueDeleted'))
     },
     onError: (e) => toast.error(assetErrorMessage(e, t('common.error'))),
@@ -3400,39 +3404,57 @@ function AssetDetail({
 
       {/* Add Value Form — only for manual assets */}
       {!chartOnly && valuationMethod === 'manual' && canWrite && (
-        <div className="flex items-end gap-2">
-          <div className="flex-1">
-            <Label className="text-[11px] text-muted-foreground">{t('assets.amount')}</Label>
-            <Input
-              type="number"
-              step="any"
-              value={valueAmount}
-              onChange={(e) => setValueAmount(e.target.value)}
-              placeholder="0.00"
-              className="h-8 text-sm"
+        <div>
+          <div className="flex items-end gap-2">
+            <div className="flex-1">
+              <Label className="text-[11px] text-muted-foreground">{t('assets.amount')}</Label>
+              <Input
+                type="number"
+                step="any"
+                value={valueAmount}
+                onChange={(e) => setValueAmount(e.target.value)}
+                placeholder="0.00"
+                className="h-8 text-sm"
+              />
+            </div>
+            <div className="w-36">
+              <Label className="text-[11px] text-muted-foreground">{t('assets.date')}</Label>
+              <DatePickerInput value={valueDate} onChange={setValueDate} />
+            </div>
+            <Button
+              size="sm"
+              className="h-8 px-3 text-xs"
+              disabled={!valueAmount || addValueMutation.isPending}
+              onClick={() => {
+                if (valueAmount) {
+                  addValueMutation.mutate({
+                    assetId,
+                    amount: parseFloat(valueAmount),
+                    date: valueDate,
+                    is_return: valueIsReturn,
+                  })
+                }
+              }}
+            >
+              <Plus size={14} className="me-1" />
+              {t('assets.addValue')}
+            </Button>
+          </div>
+          <label className="mt-2 flex items-start gap-2 text-xs text-foreground">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={valueIsReturn}
+              onChange={(e) => setValueIsReturn(e.target.checked)}
+              aria-describedby={`value-return-hint-${assetId}`}
             />
-          </div>
-          <div className="w-36">
-            <Label className="text-[11px] text-muted-foreground">{t('assets.date')}</Label>
-            <DatePickerInput value={valueDate} onChange={setValueDate} />
-          </div>
-          <Button
-            size="sm"
-            className="h-8 px-3 text-xs"
-            disabled={!valueAmount || addValueMutation.isPending}
-            onClick={() => {
-              if (valueAmount) {
-                addValueMutation.mutate({
-                  assetId,
-                  amount: parseFloat(valueAmount),
-                  date: valueDate,
-                })
-              }
-            }}
-          >
-            <Plus size={14} className="me-1" />
-            {t('assets.addValue')}
-          </Button>
+            <span>
+              {t('assets.valueIsReturn')}
+              <span id={`value-return-hint-${assetId}`} className="block text-muted-foreground">
+                {t('assets.valueIsReturnHint')}
+              </span>
+            </span>
+          </label>
         </div>
       )}
 
@@ -3475,6 +3497,11 @@ function AssetDetail({
                       )}
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
+                      {v.is_return && (
+                        <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+                          {t('assets.valueReturnBadge')}
+                        </Badge>
+                      )}
                       <Badge
                         variant={isPurchase ? 'default' : 'outline'}
                         className={`text-[10px] px-1.5 py-0 ${isPurchase ? 'bg-primary/15 text-primary border-primary/30' : ''}`}

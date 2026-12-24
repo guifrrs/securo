@@ -3,7 +3,7 @@ from datetime import date as _date
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import Date, ForeignKey, Numeric, String
+from sqlalchemy import Boolean, Date, ForeignKey, Numeric, String, false
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -40,5 +40,8 @@ class AssetValue(Base):
     price: Mapped[Optional[Decimal]] = mapped_column(Numeric(precision=18, scale=6), nullable=True)
     date: Mapped[_date] = mapped_column(Date)
     source: Mapped[str] = mapped_column(String(20), default="manual")  # manual, rule, sync
+    # On a manually valued asset, whether the change since the previous value is
+    # a gain or a loss. Otherwise it is money put in or taken out.
+    is_return: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
     asset: Mapped["Asset"] = relationship(back_populates="values")

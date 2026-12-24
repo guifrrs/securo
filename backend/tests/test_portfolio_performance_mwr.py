@@ -219,6 +219,7 @@ async def _dip_and_top_up(session: AsyncSession, user: User, workspace) -> tuple
     await session.flush()
     session.add_all(
         AssetValue(
+            is_return=True,
             asset_id=asset.id,
             workspace_id=workspace.id,
             amount=Decimal(amount),
@@ -336,6 +337,7 @@ async def test_money_weighted_counts_market_trades_as_money_moved(
     )
     session.add_all(
         AssetValue(
+            is_return=True,
             asset_id=asset.id,
             workspace_id=test_workspace.id,
             amount=Decimal(amount),
@@ -498,6 +500,7 @@ async def _sell_everything_and_compare(
     )
     session.add_all(
         AssetValue(
+            is_return=True,
             asset_id=asset.id,
             workspace_id=test_workspace.id,
             amount=Decimal(amount),
@@ -593,6 +596,7 @@ async def test_money_weighted_round_trip_from_empty_closes_the_shadow(
     )
     session.add_all(
         AssetValue(
+            is_return=True,
             asset_id=asset.id,
             workspace_id=test_workspace.id,
             amount=Decimal("0"),
