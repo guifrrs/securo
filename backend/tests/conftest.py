@@ -741,6 +741,16 @@ def _mock_redis():
 
 
 @pytest.fixture(autouse=True)
+def _no_task_broker(monkeypatch):
+    """Fail task dispatch at once: Celery retries a missing Redis for ~19s."""
+
+    def _broker_unreachable(*args, **kwargs):
+        raise OSError("no task broker in tests")
+
+    monkeypatch.setattr("app.worker.celery_app.send_task", _broker_unreachable)
+
+
+@pytest.fixture(autouse=True)
 def _no_external_fx_sync():
     """Prevent tests from hitting the real OpenExchangeRates API."""
     from app.services.fx_rate_service import reset_fx_failure_cache

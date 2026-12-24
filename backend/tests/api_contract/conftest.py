@@ -27,6 +27,7 @@ from httpx import AsyncClient
 
 from app.core.config import get_settings
 from app.providers.benchmark import YahooBenchmarkProvider
+from app.providers.market_price import YFinanceProvider
 from tests.api_contract.world import build_world
 from tests.conftest import engine
 
@@ -190,9 +191,6 @@ def _contract_environment(monkeypatch, tmp_path, _mock_redis):
     async def _fake_get_redis():
         return _mock_redis
 
-    def _broker_unreachable(*args, **kwargs):
-        raise OSError("outbound network is disabled in the API contract sweep")
-
     monkeypatch.setattr("app.api.oidc_auth.get_redis", _fake_get_redis)
     monkeypatch.setattr(get_agent_settings(), "knowledge_storage_path", str(tmp_path / "knowledge"))
     monkeypatch.setattr(
@@ -200,9 +198,6 @@ def _contract_environment(monkeypatch, tmp_path, _mock_redis):
         tmp_path / "backups",
     )
     monkeypatch.setattr(get_settings(), "storage_local_path", str(tmp_path / "storage"))
-    # Celery retries the blocked Redis connection for ~19s before giving up.
-    # Fail the dispatch at once: the route handles any dispatch error alike.
-    monkeypatch.setattr("app.worker.celery_app.send_task", _broker_unreachable)
 
 
 @pytest.fixture(autouse=True)
@@ -216,8 +211,10 @@ def _no_outbound_network(monkeypatch):
 
     monkeypatch.setattr(socket.socket, "connect", guarded)
     # yfinance sends through curl_cffi, which opens its sockets in C and never
-    # meets the guard above. Answer the benchmark lookup offline: Yahoo has no
-    # instrument named like the placeholder query.
+    # meets the guard above. Answer its lookups offline: Yahoo has no instrument
+    # named like the placeholders.
     monkeypatch.setattr(
         YahooBenchmarkProvider, "_lookup_sync", staticmethod(lambda query, limit: [])
     )
+    monkeypatch.setattr(YFinanceProvider, "_search_sync", staticmethod(lambda query, limit: []))
+    monkeypatch.setattr(YFinanceProvider, "_price_sync", staticmethod(lambda symbol: None))
