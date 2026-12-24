@@ -341,8 +341,8 @@ jobs:
       - name: Test the nginx config
         run: python3 .github/ci/test_nginx_conf.py
 
-  frontend-checks:
-    name: Frontend Checks
+  frontend-lint:
+    name: Frontend Lint and Build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -392,9 +392,71 @@ jobs:
         if: steps.frontend-changes.outputs.run_frontend != 'false'
         run: bun run build
 
+  # Vitest splits the test files between the shards; the Frontend Checks job
+  # below reports them as one check.
+  frontend-shard:
+    name: Frontend Tests (shard ${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: Detect frontend-relevant changes
+        id: frontend-changes
+        working-directory: .
+        run: python3 .github/ci/changes.py
+
+      - name: Skip frontend tests
+        if: steps.frontend-changes.outputs.run_frontend == 'false'
+        run: echo "No frontend-relevant changes; skipping frontend tests."
+
+      # Vite and Vitest still run on Node. Bun installs and type checks.
+      - name: Set up Node.js
+        if: steps.frontend-changes.outputs.run_frontend != 'false'
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Set up Bun
+        if: steps.frontend-changes.outputs.run_frontend != 'false'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+
+      - name: Install dependencies
+        if: steps.frontend-changes.outputs.run_frontend != 'false'
+        run: bun install --frozen-lockfile
+
       - name: Run tests
         if: steps.frontend-changes.outputs.run_frontend != 'false'
-        run: bun run test
+        run: bun run test --shard=${{ matrix.shard }}/3
+
+  # The required status check, by this name.
+  frontend-checks:
+    name: Frontend Checks
+    needs: [frontend-lint, frontend-shard]
+    if: always()
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Every frontend job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || { echo "A frontend job ended as '$result'."; exit 1; }
+          done
 
   helm-checks:
     name: Helm Checks
