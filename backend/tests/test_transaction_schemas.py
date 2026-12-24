@@ -147,6 +147,10 @@ class TestInstallmentSeriesCreate:
         "account_id": "11111111-1111-1111-1111-111111111111",
     }
 
+    def test_later_installments_are_pending_by_default(self):
+        data = InstallmentSeriesCreate.model_validate({"base": self.BASE, "installments": 3})
+        assert data.installments_status == "pending"
+
     def test_rejects_single_installment(self):
         with pytest.raises(ValidationError):
             InstallmentSeriesCreate.model_validate(

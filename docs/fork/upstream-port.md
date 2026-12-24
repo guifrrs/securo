@@ -32,6 +32,7 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 - **Lote 9** (2026-12-24): a categoria decide se um crédito é receita ou dinheiro de volta (ADR 0086). As migrações 169 e 170 do upstream viraram `fork_008` e `fork_009`. O calendário segue a regra pela projeção da fork (`balance_projection.py`). Ficaram de fora as partes de reembolsos vinculados e de RLS. O gasto do dia do plano diário continua contando só débitos.
 - **Lote 10** (2026-12-24): aba Performance dos ativos, com retorno ponderado por tempo e por dinheiro, risco, índices e índices compostos. Também a linha de valor investido, o seletor de período, o retorno total e a ordenação das tabelas. O gráfico mantém a seleção de série da fork, e a linha de investido some com uma série isolada. As migrações 134, 135, 144 e 157 viraram `fork_010` a `fork_013`. O recharts subiu para 3.11.3. Ficaram de fora a ferramenta do MCP (#2438), as oito casas decimais (#2028) e a reordenação manual (#1941).
 - **Lote 11** (2026-12-24): gráfico de histórico e projeção nas metas que não são manuais, e a simulação de mover um pagamento previsto no relatório de fluxo de caixa. Sem migração. O `format.ts` ganhou `toCents` e `readTypedAmount`, sem a regra nova de separadores do upstream.
+- **Lote 12** (2026-12-24): extras pequenos. Importação de XLSX e mais formatos de data, parcelas já lançadas nas séries manuais e nova transação já na conta filtrada. Sem migração. Os anexos passam a aceitar CSV.
 
 ## Features
 
@@ -70,11 +71,11 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | Conta de origem e coleções | O diálogo da transação mostra a conta de origem e as coleções | [#2031](https://github.com/securo-finance/securo/pull/2031) | `9e4f6953` | 🟠 Médio | ⬜ |
 | Reembolsos e estornos vinculados | Liga o reembolso à compra original; relatórios contam só o líquido | [#1776](https://github.com/securo-finance/securo/pull/1776) | `a47438d6` | 🔴 Pesado | ⬜ |
 | Vincular estorno à compra | Liga sozinho o estorno que o banco nomeia; depende de #1776 e #2395 | [#2435](https://github.com/securo-finance/securo/pull/2435) | `dafa5bb1` | 🟡 Leve | ⬜ |
-| Lançar todas as parcelas | Série manual de parcelas pode lançar todas de uma vez | [#2456](https://github.com/securo-finance/securo/pull/2456) | `ece66d3d` | 🟡 Leve | ⬜ |
+| Lançar todas as parcelas | Série manual de parcelas pode lançar todas de uma vez | [#2456](https://github.com/securo-finance/securo/pull/2456) | `ece66d3d` | 🟡 Leve | ✅ lote 12 |
 | Reajuste de empréstimo por índice | Corrige saldo e parcela por IPCA, IGP-M etc. | [#2484](https://github.com/securo-finance/securo/pull/2484) | `3735efbd` | 🟡 Leve | ⬜ |
 | Próxima parcela no saldo real | Divide a próxima parcela e conta o que falta pelo saldo real | [#2520](https://github.com/securo-finance/securo/pull/2520) | `82536261` | 🟠 Médio | ⬜ |
 | Parcelas que faltam no ritmo atual | Lista as parcelas restantes do empréstimo | [#2540](https://github.com/securo-finance/securo/pull/2540) | `a6412bf5` | 🟠 Médio | ⬜ |
-| Nova transação na conta filtrada | O formulário abre na conta do filtro da lista | [#2542](https://github.com/securo-finance/securo/pull/2542) | `d1501ed9` | 🟢 Limpo | ⬜ |
+| Nova transação na conta filtrada | O formulário abre na conta do filtro da lista | [#2542](https://github.com/securo-finance/securo/pull/2542) | `d1501ed9` | 🟢 Limpo | ✅ lote 12 |
 | Marcar como não lida | Devolve o marcador de nova à transação | [#2633](https://github.com/securo-finance/securo/pull/2633) | `0ee997ee` | 🟡 Leve | ⬜ |
 
 ### Dashboard, relatórios, forecast, orçamentos e metas
@@ -137,7 +138,7 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | Versão compatível do plugin | Oferece a versão mais nova que este Securo roda | [#2420](https://github.com/securo-finance/securo/pull/2420) | `f792e29a` | 🟡 Leve | ⬜ |
 | Barras nos gráficos de plugin | Desenha pizza e rosca de plugins como barras | [#2410](https://github.com/securo-finance/securo/pull/2410) | `78db907e` | 🟢 Limpo | ⬜ |
 | Grupos no list_categories | O MCP devolve os grupos das categorias | [#2451](https://github.com/securo-finance/securo/pull/2451) | `d97ada9f` | 🟡 Leve | ⬜ |
-| Importar XLSX | Lê planilhas XLSX e mais formatos de data | [#2447](https://github.com/securo-finance/securo/pull/2447) | `16cdc08e` | 🟡 Leve | ⬜ |
+| Importar XLSX | Lê planilhas XLSX e mais formatos de data | [#2447](https://github.com/securo-finance/securo/pull/2447) | `16cdc08e` | 🟡 Leve | ✅ lote 12 |
 | Reservas do banco como ativos | Cofrinhos do Mercado Pago viram ativos sincronizados | [#2307](https://github.com/securo-finance/securo/pull/2307) | `31b534f3` | 🟠 Médio | ⬜ |
 | MCP com performance da carteira | Depende de #1096 | [#2438](https://github.com/securo-finance/securo/pull/2438) | `079fb1db` | 🟡 Leve | ⬜ |
 | Idiomas para o plugin | Informa ao plugin os idiomas das pessoas da conexão | [#2637](https://github.com/securo-finance/securo/pull/2637) | `8059ed7c` | 🟠 Médio | ⬜ |
@@ -261,7 +262,7 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | tell a refund from a bill payment by what the bank says | cards | [#2395](https://github.com/securo-finance/securo/pull/2395) | `4b8697f5` | 🟠 Médio | ✅ lote 7 |
 | show whether a card's bill was paid | cards | [#2398](https://github.com/securo-finance/securo/pull/2398) | `972af94b` | 🟠 Médio | ✅ lote 7 |
 | pair a same-amount chain that only one pairing explains | transfers | [#2433](https://github.com/securo-finance/securo/pull/2433) | `f620d6e1` | 🟢 Limpo | ⬜ |
-| say when posted installments start to count | transactions | [#2489](https://github.com/securo-finance/securo/pull/2489) | `defe2945` | 🟢 Limpo | ⬜ |
+| say when posted installments start to count | transactions | [#2489](https://github.com/securo-finance/securo/pull/2489) | `defe2945` | 🟢 Limpo | ✅ lote 12 |
 | say which readjustment percent the API would refuse | loans | [#2500](https://github.com/securo-finance/securo/pull/2500) | `34e7baba` | 🟡 Leve | ⬜ |
 | net a member's links in the viewer's currency | reimbursements | [#2505](https://github.com/securo-finance/securo/pull/2505) | `7ffb5c6c` | 🟡 Leve | ⬜ |
 | keep an opening debit out of an account's expenses | accounts | [#2521](https://github.com/securo-finance/securo/pull/2521) | `6cde7064` | 🟢 Limpo | ⬜ |
@@ -434,7 +435,7 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | read the payee from operationTypeAdditionalInfo | pluggy | [#2369](https://github.com/securo-finance/securo/pull/2369) | `df040fa3` | 🟢 Limpo | ✅ lote 6 |
 | deduplicate joint accounts across bank connections | connections | [#1933](https://github.com/securo-finance/securo/pull/1933) | `9c14709e` | 🟠 Médio | ⬜ |
 | keep a card's own-currency bill when a foreign one sits beside it | pluggy | [#2404](https://github.com/securo-finance/securo/pull/2404) | `88ca4e8b` | 🟡 Leve | ✅ lote 6 |
-| name XLSX in the upload texts and the spreadsheet panel | import | [#2464](https://github.com/securo-finance/securo/pull/2464) | `a8ec57f9` | 🟠 Médio | ⬜ |
+| name XLSX in the upload texts and the spreadsheet panel | import | [#2464](https://github.com/securo-finance/securo/pull/2464) | `a8ec57f9` | 🟠 Médio | ✅ lote 12 |
 | let a native app ask Pluggy to return after a bank's page | connections | [#2476](https://github.com/securo-finance/securo/pull/2476) | `98332fb8` | 🟠 Médio | ⬜ |
 | settle a card hold that carries its authorisation stamp | sync | [#2468](https://github.com/securo-finance/securo/pull/2468) | `0c6031a2` | 🟡 Leve | ⬜ |
 | fold Enable Banking entries a bank rewords or settles under another text | sync | [#2471](https://github.com/securo-finance/securo/pull/2471) | `60d28510` | 🟡 Leve | ⬜ |
@@ -443,7 +444,7 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | deduct an auto-invested balance spread over several holdings | connections | [#2525](https://github.com/securo-finance/securo/pull/2525) | `525e630f` | 🟢 Limpo | ⬜ |
 | read Saída/Expense and Entrada/Income in the type column for unsigned amounts | import | [#2541](https://github.com/securo-finance/securo/pull/2541) | `8abadcda` | 🟡 Leve | ⬜ |
 | drop U+0000 from statement files before the preview | import | [#2565](https://github.com/securo-finance/securo/pull/2565) | `9cb443ca` | 🟡 Leve | ⬜ |
-| show a time-only XLSX cell as its time and fit the failed rows on a phone | import | [#2567](https://github.com/securo-finance/securo/pull/2567) | `cce81488` | 🟡 Leve | ⬜ |
+| show a time-only XLSX cell as its time and fit the failed rows on a phone | import | [#2567](https://github.com/securo-finance/securo/pull/2567) | `cce81488` | 🟡 Leve | ✅ lote 12 |
 | drop a scheduled payment the bank paid under a new id | sync | [#2556](https://github.com/securo-finance/securo/pull/2556) | `87978fc8` | 🟡 Leve | ✅ lote 6 |
 | read trade costs by size and leave out BTG's net cash | pluggy | [#2585](https://github.com/securo-finance/securo/pull/2585) | `4643a2b1` | 🟡 Leve | ⬜ |
 | link a resynced row an older parser left without a payee | sync | [#2413](https://github.com/securo-finance/securo/pull/2413) | `a5aa66c6` | 🟠 Médio | ⬜ |
