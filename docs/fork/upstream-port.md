@@ -29,6 +29,7 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 - **Lote 6** (2026-12-23): segurança, backup, Pluggy e previsão. Entraram o PyJWT no lugar do python-jose (#2502), o `cryptography` 50 (#2496), o `pdfjs-dist` 6 (#2497), o backup lido de um snapshot só (#2622), as parcelas que o saldo do cartão já embute contadas uma vez (#2311, #2334, #2344, #2364), a recorrente manual que vence a detectada (#2363), a data final que para a recorrente (#2353), a direção do cartão Pluggy pelo sinal (#2333, trazido porque o #2375 depende dele), Pix e compras fora de transferências e pacotes de regras que se atualizam (#2375), o payee do `operationTypeAdditionalInfo` (#2369), a fatura na moeda da conta (#2404), o agendamento pago com outro id (#2556) e o aviso de sync parcial (#2486). No fork, `balance_projection` leva essas parcelas do dia da compra para o vencimento da fatura, então os testes do upstream que esperam a dívida no calendário desde a compra foram ajustados. A coluna do #2375 é a migration `fork_004`. Ficaram de fora os reembolsos (#1776), o agente de categorização (#2332), as contas conjuntas (#1933), a classificação de crédito do banco (#2395) e o laço de RLS.
 - **Lote 7** (2026-12-24): correções e cartão. Entraram as notas preservadas ao reaplicar regras (#2654), o tipo de crédito do cartão dito pelo banco (#2395), a fatura paga, parcial ou em aberto (#2398) e o que ela destrava na página e no widget do cartão (#2528, #2534, #2537, #2558, #2582), o override de fatura contado uma vez (#2261), o crédito de ciclos anteriores abatido da fatura (#2588, #2604), as transações ignoradas fora do gráfico do ciclo (#2669), as porcentagens escondidas no modo privacidade (#2358, #2368, #2571), os gastos em barras no dashboard (#2405, trazido porque o #2571 depende dele) e o `soupsieve` 4 (#2495, com o Python 3.11.5 do #2641). As colunas são as migrations `fork_005` e `fork_006`. Ficaram de fora o cartão da cobrança nos plugins (#2034), as somas de RLS e o `docs/DESIGN.md`, que a fork não tem.
 - **Lote 8** (2026-12-24): recorrentes. Entraram o vencimento por dia útil com feriados, tolerância e palavras-chave (#1242, #2365, #2522), duplicar (#2374), as frequências a cada 4 semanas, 2 e 3 anos (#2624), o nome igual com outra caixa ou espaço (#2615), a recusa de data final antes da inicial (#2469), a conta certa de um recorrente em conta fechada (#2393), a pontuação de valores em volta da média (#2465) e o status visível no celular (#2568). No fork, `balance_projection` usa as mesmas regras de dia, o aviso de recorrente atrasado olha a data efetiva e a meta por salário conhece as frequências novas. As colunas são a migration `fork_007`. O #2343 espera os recorrentes detectados (#2331).
+- **Lote 9** (2026-12-24): a categoria decide se um crédito é receita ou dinheiro de volta (ADR 0086). As migrações 169 e 170 do upstream viraram `fork_008` e `fork_009`. O calendário segue a regra pela projeção da fork (`balance_projection.py`). Ficaram de fora as partes de reembolsos vinculados e de RLS. O gasto do dia do plano diário continua contando só débitos.
 
 ## Features
 
@@ -100,7 +101,7 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | Corrigir a categoria do agente | Corrige a sugestão na fila e arquiva as parecidas junto; depende de #2332 | [#2354](https://github.com/securo-finance/securo/pull/2354) | `c3978dfe` | 🔴 Pesado | ⬜ |
 | Recorrente por dia útil | Vencimento no enésimo dia útil, com feriados, e casamento com a cobrança real | [#1242](https://github.com/securo-finance/securo/pull/1242) | `86ba6818` | 🟠 Médio | ✅ lote 8 |
 | Duplicar recorrente | Botão que abre uma cópia do recorrente para salvar | [#2374](https://github.com/securo-finance/securo/pull/2374) | `5cee3d0a` | 🟡 Leve | ✅ lote 8 |
-| Categoria decide se crédito é receita | Crédito em categoria de gasto abate o gasto em vez de virar receita | [#2436](https://github.com/securo-finance/securo/pull/2436) | `6a837f1c` | 🔴 Pesado | ⬜ |
+| Categoria decide se crédito é receita | Crédito em categoria de gasto abate o gasto em vez de virar receita | [#2436](https://github.com/securo-finance/securo/pull/2436) | `6a837f1c` | 🔴 Pesado | ✅ lote 9 |
 | Limpar data e buscar moeda | No formulário de recorrentes | [#2380](https://github.com/securo-finance/securo/pull/2380) | `17297246` | 🔴 Pesado | ⬜ |
 | Lembrar seções recolhidas | Categorias e ativos guardam o que estava recolhido | [#2487](https://github.com/securo-finance/securo/pull/2487) | `87680f12` | 🟠 Médio | ⬜ |
 | Categoria como condição de regra | Regras podem testar categoria e grupo | [#2073](https://github.com/securo-finance/securo/pull/2073) | `02e00835` | 🟠 Médio | ⬜ |
@@ -330,16 +331,16 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | leave closed accounts out of the needs-categorizing count | dashboard | [#2175](https://github.com/securo-finance/securo/pull/2175) | `8ce0a92f` | 🟠 Médio | ⬜ |
 | let a manual recurring rule win over a skewed detected pattern (#2355) | forecast | [#2363](https://github.com/securo-finance/securo/pull/2363) | `efdf61f3` | 🟡 Leve | ✅ lote 6 |
 | net reimbursement links in the day totals | calendar | [#2466](https://github.com/securo-finance/securo/pull/2466) | `0d904fcf` | 🟡 Leve | ⬜ |
-| list money back with expenses in the drill-downs | dashboard | [#2441](https://github.com/securo-finance/securo/pull/2441) | `f56c4513` | 🟠 Médio | ⬜ |
-| net money back in the calendar, exports, plugins and assistant | reports | [#2443](https://github.com/securo-finance/securo/pull/2443) | `f2b5f8bb` | 🟠 Médio | ⬜ |
-| show the month's outflows with one sign when refunds exceed spending | dashboard | [#2477](https://github.com/securo-finance/securo/pull/2477) | `cf819566` | 🟡 Leve | ⬜ |
-| sign the expenses drill-down total like its card | dashboard | [#2479](https://github.com/securo-finance/securo/pull/2479) | `e6b5ea0b` | 🟠 Médio | ⬜ |
+| list money back with expenses in the drill-downs | dashboard | [#2441](https://github.com/securo-finance/securo/pull/2441) | `f56c4513` | 🟠 Médio | ✅ lote 9 |
+| net money back in the calendar, exports, plugins and assistant | reports | [#2443](https://github.com/securo-finance/securo/pull/2443) | `f2b5f8bb` | 🟠 Médio | ✅ lote 9 |
+| show the month's outflows with one sign when refunds exceed spending | dashboard | [#2477](https://github.com/securo-finance/securo/pull/2477) | `cf819566` | 🟡 Leve | ✅ lote 9 |
+| sign the expenses drill-down total like its card | dashboard | [#2479](https://github.com/securo-finance/securo/pull/2479) | `e6b5ea0b` | 🟠 Médio | ✅ lote 9 |
 | keep a pending reimbursement offset within the cents its lines count (#2475) | reports | [#2482](https://github.com/securo-finance/securo/pull/2482) | `91677867` | 🟡 Leve | ⬜ |
 | hide each category share in the spending distribution while values are hidden | dashboard | [#2571](https://github.com/securo-finance/securo/pull/2571) | `38d25fc2` | 🟡 Leve | ✅ lote 7 |
 | flag a net worth total that counted a currency 1:1 | reports | [#2561](https://github.com/securo-finance/securo/pull/2561) | `bbf428b5` | 🟡 Leve | ⬜ |
 | keep a limit's currency when an edit has no rate to restate it | budgets | [#2555](https://github.com/securo-finance/securo/pull/2555) | `9ac06438` | 🟢 Limpo | ⬜ |
 | lead the credit cards widget with each card's open bill | dashboard | [#2582](https://github.com/securo-finance/securo/pull/2582) | `83572f23` | 🟠 Médio | ✅ lote 7 |
-| keep native forecast fractions for projected_expenses | dashboard | [#2609](https://github.com/securo-finance/securo/pull/2609) | `4d02941b` | 🟡 Leve | ⬜ |
+| keep native forecast fractions for projected_expenses | dashboard | [#2609](https://github.com/securo-finance/securo/pull/2609) | `4d02941b` | 🟡 Leve | ✅ lote 9 |
 | open the Include estimate explanation on click and tap | reports | [#2626](https://github.com/securo-finance/securo/pull/2626) | `053b8d67` | 🟢 Limpo | ⬜ |
 | read amounts in the display format | goals,budgets | [#2631](https://github.com/securo-finance/securo/pull/2631) | `1f7c1228` | 🟠 Médio | ⬜ |
 | leave an unpaired bill payment debit out of the Money Map contributions | reports | [#2630](https://github.com/securo-finance/securo/pull/2630) | `dc2f5958` | 🟡 Leve | ⬜ |
@@ -368,7 +369,7 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | show a debit as negative and in red in the agent's waiting list | rules | [#2446](https://github.com/securo-finance/securo/pull/2446) | `2f8c36e7` | 🟠 Médio | ⬜ |
 | score amount consistency around the mean again | recurring | [#2465](https://github.com/securo-finance/securo/pull/2465) | `2983a149` | 🟠 Médio | ✅ lote 8 |
 | refuse an end date before the start date | recurring | [#2469](https://github.com/securo-finance/securo/pull/2469) | `382317e5` | 🟠 Médio | ✅ lote 8 |
-| mark as income the categories whose credits outweigh their debits | categories | [#2470](https://github.com/securo-finance/securo/pull/2470) | `07d439ca` | 🟡 Leve | ⬜ |
+| mark as income the categories whose credits outweigh their debits | categories | [#2470](https://github.com/securo-finance/securo/pull/2470) | `07d439ca` | 🟡 Leve | ✅ lote 9 |
 | stop a bill only when an edit moves its end or calendar | recurring | [#2522](https://github.com/securo-finance/securo/pull/2522) | `868238eb` | 🟡 Leve | ✅ lote 8 |
 | show status and next date under the name on a phone | recurring | [#2568](https://github.com/securo-finance/securo/pull/2568) | `5dd67cf2` | 🟡 Leve | ✅ lote 8 |
 | keep the rule dialog inside a phone screen with the preview open | rules | [#2597](https://github.com/securo-finance/securo/pull/2597) | `3c9942ab` | 🟢 Limpo | ⬜ |
@@ -537,7 +538,7 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | analyze only the test's schema in the shared-rows plan test | tests | [#2419](https://github.com/securo-finance/securo/pull/2419) | `97c75216` | 🟡 Leve | ⬜ |
 | rank duplicate connected accounts in 168 instead of stopping the upgrade | migrations | [#2426](https://github.com/securo-finance/securo/pull/2426) | `4fd4101d` | 🟡 Leve | ⬜ |
 | make nginx proxy host and port configurable for PaaS deployments | frontend | [#421](https://github.com/securo-finance/securo/pull/421) | `98e6946d` | 🟢 Limpo | ⬜ |
-| group the credit-only categories once in 169 | migrations | [#2474](https://github.com/securo-finance/securo/pull/2474) | `b0af80ac` | 🟡 Leve | ⬜ |
+| group the credit-only categories once in 169 | migrations | [#2474](https://github.com/securo-finance/securo/pull/2474) | `b0af80ac` | 🟡 Leve | ✅ lote 9 |
 | update dependency pdfjs-dist to v6 [security] | deps | [#2497](https://github.com/securo-finance/securo/pull/2497) | `4a184778` | 🟡 Leve | ✅ lote 6 |
 | update dependency cryptography to v50 [security] | deps | [#2496](https://github.com/securo-finance/securo/pull/2496) | `73e96345` | 🟢 Limpo | ✅ lote 6 |
 | refuse text holding U+0000 before it reaches the database | api | [#2544](https://github.com/securo-finance/securo/pull/2544) | `dfaff4c3` | 🟢 Limpo | ⬜ |
