@@ -83,8 +83,9 @@ jobs:
   # files at the three cut points are divided between shards and module setup
   # is rarely repeated.
   #
-  # Pull requests run without coverage, which only adds CPU time there. On main, each shard writes its own coverage data and the
-  # Backend Tests job below combines them and enforces the floor.
+  # Pull requests run without coverage, which only adds CPU time there. On
+  # main, each shard writes its own coverage data and the Backend Tests job
+  # below combines them and enforces the floor.
   backend-shard:
     name: Backend Tests (shard ${{ matrix.group }}/4)
     needs: backend-changes
