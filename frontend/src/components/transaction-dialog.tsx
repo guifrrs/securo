@@ -84,6 +84,8 @@ import { RuleDialog, type RuleDialogInitialData } from '@/components/rule-dialog
 import { TransactionAttachments } from '@/components/transaction-attachments'
 import type { AttachmentPreview } from '@/components/transaction-attachments'
 import { TransactionSplitsSection, type TransactionSettleInput } from '@/components/transaction-splits-section'
+import { TransactionAssetIncomeSection } from '@/components/asset-income'
+import { canLinkAsPayout } from '@/lib/asset-payout'
 import { buildInstallmentSeriesInput, hasNonStatusChange, isManualInstallmentSeriesRow } from '@/lib/installment-series'
 import { usePrivacyMode } from '@/hooks/use-privacy-mode'
 import type {
@@ -719,7 +721,9 @@ function TransactionForm({
     queryFn: payeesApi.list,
   })
   const seed = transaction ?? duplicateDraft
-  const canWrite = useContext(WorkspaceContext)?.canWrite ?? false
+  const workspaceContext = useContext(WorkspaceContext)
+  const canWrite = workspaceContext?.canWrite ?? false
+  const assetsOn = workspaceContext?.hasModule('assets') ?? false
   // The payee form opened from here, and the record it just saved: the
   // refetched list takes a moment to carry a payee created or edited here.
   // The row the save replaced is kept too, to tell a refetched row apart from
@@ -2221,6 +2225,15 @@ function TransactionForm({
           accounts.find((a) => a.id === transaction.account_id)?.type !== 'loan' &&
           accounts.some((a) => a.type === 'loan' && a.secured_asset_id) && (
             <MortgagePaymentEditor transaction={transaction} accounts={accounts} />
+          )}
+
+        {/* A payout comes in as a credit the server would accept (#2457);
+          existing links stay visible so they can be edited or removed. */}
+        {!isCreating &&
+          transaction &&
+          assetsOn &&
+          (canLinkAsPayout(transaction) || (transaction.asset_links?.length ?? 0) > 0) && (
+            <TransactionAssetIncomeSection transaction={transaction} />
           )}
 
         {!isCreating && transaction ? (

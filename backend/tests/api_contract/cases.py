@@ -43,6 +43,8 @@ PARAM_WORLD_KEYS = {
 PARAM_WORLD_KEYS_BY_PREFIX = {
     "/api/asset-groups/": {"group_id": "asset_group_id"},
     "/api/category-groups/": {"group_id": "category_group_id"},
+    # A payout is linked from a credit; the world's first transaction is a debit.
+    "/api/assets/income-links/": {"transaction_id": "savings_transaction_id"},
 }
 
 # Path parameters that are not ids.
@@ -88,6 +90,13 @@ BODY_OVERRIDES: dict[tuple[str, str], Callable[[dict], Any]] = {
         "name": "Second LLM", "kind": "ollama", "base_url": "http://ollama:11434",
     },
     ("PUT", "/api/agents/{agent_id}/tools"): lambda w: [],
+    ("POST", "/api/assets/{asset_id}/incomes"): lambda w: {
+        "income_type": "dividend", "amount": "12.50", "tax_withheld": "1.50", "date": "2026-04-28",
+    },
+    ("PATCH", "/api/assets/incomes/{income_id}"): lambda w: {"notes": "Quarterly"},
+    ("PUT", "/api/assets/income-links/{transaction_id}"): lambda w: {
+        "links": [{"asset_id": w["asset_id"], "income_type": "dividend"}],
+    },
     ("POST", "/api/assets/benchmarks/custom"): lambda w: {
         "name": "Contract Blend",
         "components": [

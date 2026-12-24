@@ -31,6 +31,11 @@ export function invalidateFinancialQueries(queryClient: QueryClient) {
   // create/update/delete/generate callbacks still invalidate the whole family.
   queryClient.invalidateQueries({ queryKey: ['recurring', 'recent-price-changes'] })
   queryClient.invalidateQueries({ queryKey: ['recurring', 'price-history'] })
+  // A holding's payouts read their date and whether they were received from
+  // the credits behind them, so editing, posting or deleting a credit
+  // changes them. The holdings list does not depend on transactions.
+  queryClient.invalidateQueries({ queryKey: ['asset-incomes'] })
+  queryClient.invalidateQueries({ queryKey: ['asset-income-links'] })
 }
 
 // A bank sync (native, plugin or a new connection) can change its connections,

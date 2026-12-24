@@ -63,6 +63,7 @@ from app.schemas.transaction import (
 )
 from app.schemas.transaction_split import TransactionSplitInput, TransactionSplitsInput
 from app.services import (
+    asset_income_service,
     category_line_service,
     notification_service,
     recurring_match_service,
@@ -2252,6 +2253,9 @@ async def get_transfer_candidates(
         return []
     if anchor.transfer_pair_id is not None or anchor.has_category_lines:
         return []
+    # Pairing either would be refused (`ensure_can_be_transfer`).
+    if await asset_income_service.is_linked(session, anchor.id):
+        return []
 
     opposing_type = "credit" if anchor.type == "debit" else "debit"
     from_date = anchor.date - timedelta(days=window_days)
@@ -2266,6 +2270,7 @@ async def get_transfer_candidates(
             Transaction.type == opposing_type,
             Transaction.transfer_pair_id.is_(None),
             Transaction.has_category_lines.is_(False),
+            ~asset_income_service.linked_clause(),
             Transaction.source != "opening_balance",
             Transaction.date >= from_date,
             Transaction.date <= to_date,
@@ -2387,6 +2392,7 @@ async def link_existing_as_transfer(
             raise ValueError("Transaction is already part of a transfer")
         await _ensure_not_mortgage_linked(session, workspace_id, tx)
         _ensure_not_split_by_category(tx)
+        await asset_income_service.ensure_can_be_transfer(session, tx.id)
 
     if txns[0].account_id == txns[1].account_id:
         raise ValueError("Transactions must be in different accounts")
@@ -2434,6 +2440,7 @@ async def create_transfer_counterpart(
         raise ValueError("Counterpart must be in a different account")
     await _ensure_not_mortgage_linked(session, workspace_id, anchor)
     _ensure_not_split_by_category(anchor)
+    await asset_income_service.ensure_can_be_transfer(session, anchor.id)
 
     to_result = await session.execute(
         select(Account)
@@ -3068,6 +3075,13 @@ async def update_transaction(
             row_update["currency"] = check_transaction_currency(
                 row_update["currency"], row.currency
             )
+        await asset_income_service.check_edit(
+            session,
+            row,
+            new_amount=row_update.get("amount"),
+            new_type=row_update.get("type"),
+            new_currency=row_update.get("currency"),
+        )
         if row.source == "sync":
             for field in ("amount", "date"):
                 if (

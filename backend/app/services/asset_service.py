@@ -6,7 +6,7 @@ from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
 from typing import Any, Optional, cast
 
 from fastapi import HTTPException, status
-from sqlalchemy import select, func, desc, or_, update as sa_update
+from sqlalchemy import and_, select, func, desc, or_, update as sa_update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -1644,6 +1644,18 @@ def held_on(as_of_date: Optional[date] = None):
     """
     on = as_of_date if as_of_date is not None else app_today()
     return or_(Asset.sell_date.is_(None), Asset.sell_date > on)
+
+
+def counts_in_history():
+    """Filter for assets that still shape past totals: not archived, or sold.
+
+    Archiving hides a holding from the current list; it must not rewrite the
+    months it was held. An archived asset with no sale date stays out.
+    """
+    return or_(
+        Asset.is_archived == False,
+        and_(Asset.sell_date.is_not(None), Asset.sell_date <= app_today()),
+    )
 
 
 def is_sold(asset: Asset, today: Optional[date] = None) -> bool:
