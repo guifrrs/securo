@@ -276,6 +276,8 @@ export interface Account {
   payment_due_day: number | null
   next_close_date: string | null
   next_due_date: string | null
+  // The card's newest closed bill; null when there is none to speak of.
+  current_bill?: BillSettlement | null
   minimum_payment: number | null
   card_brand: string | null
   card_level: string | null
@@ -286,8 +288,26 @@ export interface Account {
   open_bill_total?: number | null
   // Same bill in the user's primary currency; null when not converted.
   open_bill_total_primary?: number | null
+  // On a shared credit line, what the line still owes on its cards' open
+  // bills with its payments counted, the same on each of its cards. Null off
+  // a shared line or when a card's bill is unknown.
+  line_open_bill_total?: number | null
+  line_open_bill_total_primary?: number | null
   is_closed: boolean
   closed_at: string | null
+}
+
+/** What was paid of a closed credit-card bill. */
+export interface BillSettlement {
+  due_date: string // YYYY-MM-DD
+  total_amount: number
+  currency: string
+  status: 'open' | 'partial' | 'paid'
+  paid_amount: number
+  // Payments the bank has not confirmed yet, not part of paid_amount.
+  pending_amount: number
+  remaining_amount: number
+  last_payment_date: string | null
 }
 
 export interface CreditCardBill {
@@ -298,6 +318,8 @@ export interface CreditCardBill {
   total_amount: number
   currency: string
   minimum_payment: number | null
+  // Null while the bill is still open for purchases.
+  settlement?: BillSettlement | null
 }
 
 export interface AccountCard {
@@ -334,6 +356,9 @@ export interface AccountSummary {
   projected_expenses?: number
   projected_income_primary?: number | null
   projected_expenses_primary?: number | null
+  /** Credit card only: the credit earlier cycles left on the card (#2345). */
+  carried_credit?: number
+  carried_credit_primary?: number | null
   fx_fallback?: boolean
 }
 

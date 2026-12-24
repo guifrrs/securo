@@ -195,6 +195,9 @@ class TransactionData:
     # This belongs to the transaction rather than the account because a single
     # credit-card account can have additional or virtual cards. Never the PAN.
     card_masked_number: Optional[str] = None
+    # On a credit of a credit card, "refund" or "payment" when the provider
+    # classifies it. Never guessed from the description or the category.
+    card_credit_kind: Optional[str] = None
 
 
 @dataclass
@@ -215,12 +218,22 @@ class ConnectTokenData:
 
 
 @dataclass
+class BillPaymentData:
+    """A confirmed payment the provider lists on a credit-card bill."""
+
+    amount: Decimal
+    date: date
+    currency: str
+    external_id: Optional[str] = None
+
+
+@dataclass
 class BillData:
     """A normalized credit-card bill (fatura), provider-agnostic.
 
     Only the fields universal to a credit-card statement are promoted. Anything
-    a specific integration provides on top (finance charges, recorded payments,
-    installment options, etc.) is preserved verbatim in `raw_data` so we can
+    a specific integration provides on top (finance charges, installment
+    options, etc.) is preserved verbatim in `raw_data` so we can
     pull more out later without forcing a schema-shaped opinion now.
     """
 
@@ -230,6 +243,8 @@ class BillData:
     currency: str = "BRL"
     minimum_payment: Optional[Decimal] = None
     raw_data: Optional[dict] = None
+    #: None when the provider doesn't list payments, which keeps what is stored.
+    payments: Optional[list[BillPaymentData]] = None
 
 
 @dataclass

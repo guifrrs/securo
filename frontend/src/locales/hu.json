@@ -1352,11 +1352,17 @@
     "dueDate": "Fizetési határidő",
     "minimumPayment": "Minimum",
     "noChargesYet": "Ebben a ciklusban még nincs terhelés",
+    "noBillForMonth": "Nincs számla",
     "currentTag": "most",
     "overdueDays": "{{count}} napja lejárt",
     "dueIn": "Esedékes {{count}} nap múlva",
     "dueToday": "Ma esedékes",
     "overdue": "Lejárt",
+    "billPaid": "Kifizetve",
+    "billPaidOn": "{{amount}} kifizetve: {{date}}",
+    "billProcessing": "Fizetés feldolgozás alatt",
+    "billPartlyPaid": "{{paid}} kifizetve, hátravan {{remaining}}",
+    "billRemaining": "Hátravan {{amount}}",
     "cycleMissing": "Ciklus beállítása",
     "cycleMissingHint": "Add meg a kivonat zárónapját és a fizetési határidőt, hogy elérd a ciklusszűrést, a határidő-értesítéseket és a számlanézetet.",
     "ccSettingsHint": "Ezek a mezők nem kötelezők, de kitöltésükkel elérhetővé válik a ciklusszűrés, a határidő-értesítések és a vásárlások megfelelő számlához sorolása.",
@@ -4105,7 +4111,8 @@
     "distribution": {
       "title": "Kiadások megoszlása",
       "hint": "Hová ment a hónap pénze, kategóriánként.",
-      "total": "Összes kiadás"
+      "total": "Összes kiadás",
+      "other": "Egyéb"
     },
     "monthResult": {
       "title": "Havi eredmény",
@@ -4121,7 +4128,8 @@
       "title": "Hitelkártyák",
       "hint": "Mennyivel tartoznak a kártyáid, és mennyi marad a kifizetésük után.",
       "none": "Nincs nyitott hitelkártya.",
-      "afterPaying": "Kifizetés után {{amount}} marad"
+      "afterPaying": "Kifizetés után {{amount}} marad",
+      "balance": "Egyenleg {{amount}}"
     },
     "assistant": {
       "title": "Kérdezd az ügynöködet",

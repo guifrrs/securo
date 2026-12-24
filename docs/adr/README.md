@@ -61,3 +61,5 @@ Each file here records one decision about how Securo is built: what we chose, wh
 | [0048](0048-required-secret-key.md) | An operator can require a secret key of their own |
 | [0050](0050-instance-settings-leave-a-record.md) | Instance settings an administrator changes leave a record, with no account as its target |
 | [0079](0079-installed-rule-packs-follow-their-updates.md) | Installed built-in rule packs follow their updates, never the user's edits |
+| [0083](0083-card-credits-by-the-banks-word.md) | A card credit is a refund or a payment by the bank's word first |
+| [0085](0085-card-bill-settlement.md) | A card bill is settled by the payments made after it closes |

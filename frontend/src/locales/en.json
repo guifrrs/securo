@@ -1346,11 +1346,17 @@
     "dueDate": "Due date",
     "minimumPayment": "Minimum",
     "noChargesYet": "No charges yet this cycle",
+    "noBillForMonth": "No bill",
     "currentTag": "now",
     "overdueDays": "Overdue by {{count}} days",
     "dueIn": "Due in {{count}} days",
     "dueToday": "Due today",
     "overdue": "Overdue",
+    "billPaid": "Paid",
+    "billPaidOn": "{{amount}} paid on {{date}}",
+    "billProcessing": "Payment processing",
+    "billPartlyPaid": "{{paid}} paid, {{remaining}} left",
+    "billRemaining": "{{amount}} left",
     "cycleMissing": "Set up cycle",
     "cycleMissingHint": "Fill in the statement close and due days to unlock cycle filtering, due-date alerts, and the bill view.",
     "ccSettingsHint": "These fields are optional, but filling them in unlocks cycle filtering, due-date alerts, and bucketing purchases into the correct bill.",
@@ -4105,7 +4111,8 @@
     "distribution": {
       "title": "Spending breakdown",
       "hint": "Where the month's money went, by category.",
-      "total": "Total spent"
+      "total": "Total spent",
+      "other": "Other"
     },
     "monthResult": {
       "title": "Month result",
@@ -4121,7 +4128,8 @@
       "title": "Credit cards",
       "hint": "What your cards owe, and the balance left once they're paid.",
       "none": "No open credit cards.",
-      "afterPaying": "{{amount}} left after paying them"
+      "afterPaying": "{{amount}} left after paying them",
+      "balance": "Balance {{amount}}"
     },
     "assistant": {
       "title": "Ask your agent",

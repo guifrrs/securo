@@ -930,7 +930,7 @@ export default function DashboardPage() {
           ? 'text-rose-500'
           : 'text-muted-foreground'
 
-  const savingsRateDisplay = income === 0 && expenses > 0 ? '---' : `${savingsRate.toFixed(0)}%`
+  const savingsRateDisplay = income === 0 && expenses > 0 ? '---' : mask(`${savingsRate.toFixed(0)}%`)
 
   // Widgets that load their own data see the same month and collection.
   const widgetScope: DashboardScope = {
@@ -1342,8 +1342,9 @@ export default function DashboardPage() {
                                       : 'bg-muted text-muted-foreground'
                                 }`}
                               >
-                                {item.momPct > 0 ? '\u2191' : item.momPct < 0 ? '\u2193' : '='}
-                                {Math.abs(item.momPct).toFixed(0)}%
+                                {mask(
+                                  `${item.momPct > 0 ? '\u2191' : item.momPct < 0 ? '\u2193' : '='}${Math.abs(item.momPct).toFixed(0)}%`,
+                                )}
                               </span>
                             )}
                           </div>
@@ -1714,7 +1715,7 @@ export default function DashboardPage() {
                       />
                     </div>
                     <span className="text-[11px] font-bold tabular-nums text-muted-foreground shrink-0">
-                      {goal.percentage.toFixed(0)}%
+                      {mask(`${goal.percentage.toFixed(0)}%`)}
                     </span>
                   </div>
                   <div className="flex items-center gap-3 mt-1 text-[11px] text-muted-foreground">

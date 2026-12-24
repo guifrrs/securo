@@ -21,6 +21,7 @@ from app.providers.base import (
     AccountHolder,
     BankProvider,
     BillData,
+    BillPaymentData,
     ConnectionData,
     ConnectTokenData,
     HoldingData,
@@ -506,6 +507,33 @@ def _build_holding_data(inv: dict) -> HoldingData:
     )
 
 
+def _bill_payments(raw: dict, currency: str) -> Optional[list[BillPaymentData]]:
+    """The payments listed on a bill, or None when the bank doesn't send them
+    or one can't be read: an incomplete list would replace the stored one."""
+    listed = raw.get("payments")
+    if not isinstance(listed, list):
+        return None
+    payments = []
+    for item in listed:
+        if not isinstance(item, dict):
+            return None
+        amount = _decimal_or_none(item.get("amount"))
+        paid_on = _date_or_none(item.get("paymentDate"))
+        if amount is None or not amount.is_finite() or paid_on is None:
+            return None
+        if amount <= 0:
+            continue
+        payments.append(
+            BillPaymentData(
+                amount=amount,
+                date=paid_on,
+                currency=item.get("currencyCode") or currency,
+                external_id=str(item["id"]) if item.get("id") else None,
+            )
+        )
+    return payments
+
+
 def _build_bill_data(raw: dict) -> Optional[BillData]:
     """Map a Pluggy bill payload to BillData.
 
@@ -515,8 +543,7 @@ def _build_bill_data(raw: dict) -> Optional[BillData]:
     means the bank owes the user money, and silently flipping the sign would
     hide that fact in reports.
 
-    Provider-specific extras (financeCharges, payments, allowsInstallments,
-    etc.) survive in `raw_data` and can be promoted to first-class columns
+    Provider-specific extras (financeCharges, allowsInstallments, etc.) survive in `raw_data` and can be promoted to first-class columns
     later if/when the read path actually needs them.
     """
     bill_id = raw.get("id")
@@ -525,13 +552,15 @@ def _build_bill_data(raw: dict) -> Optional[BillData]:
     if not bill_id or due_date is None or total_amount is None:
         return None
 
+    currency = raw.get("totalAmountCurrencyCode") or "BRL"
     return BillData(
         external_id=str(bill_id),
         due_date=due_date,
         total_amount=total_amount,
-        currency=raw.get("totalAmountCurrencyCode") or "BRL",
+        currency=currency,
         minimum_payment=_decimal_or_none(raw.get("minimumPaymentAmount")),
         raw_data=raw,
+        payments=_bill_payments(raw, currency),
     )
 
 
@@ -1050,6 +1079,23 @@ def _transfer_category(
         if _same_person_name(their_name, holder.name)
         else "Third party transfers"
     )
+
+
+# `operationType` values that say what a card credit is. A plain PAGAMENTO is
+# left out: it doesn't say the payment was of the bill.
+_CARD_CREDIT_KINDS = {
+    "ESTORNO": "refund",
+    "CASHBACK": "refund",
+    "PAGAMENTO_FATURA": "payment",
+}
+
+
+def _card_credit_kind(txn: dict, txn_type: str) -> Optional[str]:
+    """What the institution says a credit on a card is, when it says."""
+    operation = txn.get("operationType")
+    if txn_type != "credit" or not isinstance(operation, str):
+        return None
+    return _CARD_CREDIT_KINDS.get(operation.strip().upper())
 
 
 def _direction(txn: dict, account_type: Optional[str]) -> str:
@@ -1793,7 +1839,11 @@ class PluggyProvider(BankProvider):
                     read = PluggyProvider._parse_transaction(raw, payee_source, account_type)
                 except (InvalidOperation, ValueError, TypeError, AttributeError, KeyError):
                     return txn
-            read = dataclasses.replace(read, raw_data={**raw, ACCOUNT_READ_KEY: True})
+            read = dataclasses.replace(
+                read,
+                raw_data={**raw, ACCOUNT_READ_KEY: True},
+                card_credit_kind=_card_credit_kind(raw, read.type),
+            )
         if holder is not None:
             category = _transfer_category(raw, read.type, holder)
             if category != read.pluggy_category:

@@ -1197,9 +1197,8 @@ export default function ReportsPage() {
                         {mask(formatCurrency(summary?.primary_value ?? 0, userCurrency, locale))}
                       </p>
                       {summary?.change_percent !== null && summary?.change_percent !== undefined && (
-                        <span className={`text-sm font-semibold tabular-nums ${changeColor}`}>
-                          {changePrefix}
-                          {summary.change_percent.toFixed(1)}%
+                        <span className={`text-sm font-semibold tabular-nums whitespace-nowrap ${changeColor}`}>
+                          {mask(`${changePrefix}${summary.change_percent.toFixed(1)}%`)}
                         </span>
                       )}
                     </div>

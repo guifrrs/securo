@@ -61,8 +61,13 @@ vi.mock('@/hooks/use-display-locale', () => ({
   useDateLocale: () => 'en-US',
 }))
 
+const privacy = vi.hoisted(() => ({ on: false }))
 vi.mock('@/hooks/use-privacy-mode', () => ({
-  usePrivacyMode: () => ({ mask: (value: string) => value, privacyMode: false, MASK: '••••' }),
+  usePrivacyMode: () => ({
+    mask: (value: string) => (privacy.on ? '••••' : value),
+    privacyMode: privacy.on,
+    MASK: '••••',
+  }),
 }))
 
 const preferences = vi.hoisted(() => ({ currency_display: 'USD' }))
@@ -1751,4 +1756,54 @@ it('renders ReportingDateBadge on shifted credit-card rows in Dashboard Period T
   expect(await screen.findByText('October Cafe Charge')).toBeInTheDocument()
   expect(screen.getByText(/Reporting date:/)).toBeInTheDocument()
   expect(screen.getByText(/Bank date:/)).toBeInTheDocument()
+})
+describe('Dashboard Goals widget in privacy mode', () => {
+  const GOAL = {
+    id: 'goal-trip',
+    name: 'Trip Fund',
+    target_amount: 1000,
+    current_amount: 400,
+    initial_amount: null,
+    remaining_amount: 600,
+    is_debt_payoff: false,
+    currency: 'EUR',
+    target_date: null,
+    status: 'active',
+    icon: 'target',
+    color: '#3B82F6',
+    percentage: 40,
+    monthly_contribution: null,
+    on_track: null,
+  }
+
+  afterEach(() => {
+    privacy.on = false
+  })
+
+  it('shows the progress percentage when privacy mode is off', async () => {
+    layouts.saved = { dashboard: [{ id: 'goals' }] }
+    api.goals.summary.mockResolvedValue([GOAL])
+    renderWithProviders(
+      <TooltipProvider>
+        <DashboardPage />
+      </TooltipProvider>,
+    )
+
+    expect(await screen.findByText('Trip Fund')).toBeInTheDocument()
+    expect(screen.getByText('40%')).toBeInTheDocument()
+  })
+
+  it('masks the progress percentage when privacy mode is on', async () => {
+    privacy.on = true
+    layouts.saved = { dashboard: [{ id: 'goals' }] }
+    api.goals.summary.mockResolvedValue([GOAL])
+    renderWithProviders(
+      <TooltipProvider>
+        <DashboardPage />
+      </TooltipProvider>,
+    )
+
+    expect(await screen.findByText('Trip Fund')).toBeInTheDocument()
+    expect(screen.queryByText('40%')).not.toBeInTheDocument()
+  })
 })

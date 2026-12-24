@@ -335,7 +335,7 @@ export default function GoalsPage() {
                           />
                         </div>
                         <span className="text-xs font-bold tabular-nums text-foreground shrink-0">
-                          {goal.percentage.toFixed(0)}%
+                          {mask(`${goal.percentage.toFixed(0)}%`)}
                         </span>
                       </div>
 

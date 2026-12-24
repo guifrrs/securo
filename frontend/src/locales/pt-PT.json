@@ -1351,11 +1351,17 @@
     "dueDate": "Vencimento",
     "minimumPayment": "Mínimo",
     "noChargesYet": "Nenhuma compra ainda neste ciclo",
+    "noBillForMonth": "Sem fatura",
     "currentTag": "agora",
     "overdueDays": "Atrasado há {{count}} dias",
     "dueIn": "Vence em {{count}} dias",
     "dueToday": "Vence hoje",
     "overdue": "Atrasado",
+    "billPaid": "Paga",
+    "billPaidOn": "{{amount}} pagos em {{date}}",
+    "billProcessing": "Pagamento em processamento",
+    "billPartlyPaid": "{{paid}} pagos, faltam {{remaining}}",
+    "billRemaining": "Faltam {{amount}}",
     "cycleMissing": "Configurar ciclo",
     "cycleMissingHint": "Preenche o dia de fecho e vencimento para ativar filtros por fatura, alertas de vencimento e a visão por ciclo.",
     "ccSettingsHint": "Esses campos são opcionais, mas preenchê-los ativa filtros por ciclo, o alerta de vencimento e o bucketing de compras na fatura correta.",
@@ -4119,7 +4125,8 @@
     "distribution": {
       "title": "Distribuição de gastos",
       "hint": "Para onde foi o dinheiro do mês, por categoria.",
-      "total": "Total gasto"
+      "total": "Total gasto",
+      "other": "Outros"
     },
     "monthResult": {
       "title": "Resultado do mês",
@@ -4135,7 +4142,8 @@
       "title": "Cartões de crédito",
       "hint": "Quanto os cartões devem, e o saldo que sobra depois de pagar.",
       "none": "Nenhum cartão de crédito aberto.",
-      "afterPaying": "{{amount}} sobram depois de pagar"
+      "afterPaying": "{{amount}} sobram depois de pagar",
+      "balance": "Saldo {{amount}}"
     },
     "assistant": {
       "title": "Pergunte ao seu agente",
