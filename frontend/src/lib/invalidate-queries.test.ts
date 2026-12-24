@@ -41,11 +41,14 @@ describe('invalidateFinancialQueries', () => {
       ['recurring', 'recent-price-changes', 1],
       ['recurring', 'price-history', 'rt-1'],
       ['recurring', 'price-history', 'rt-2'],
+      ['asset-incomes', 'asset-1'],
+      ['asset-income-links', 'tx-1'],
     ] as const
     // The recurring list is not derived from transaction evidence: an ordinary
     // financial mutation must not refetch it. Only the two history consumers
     // above depend on linked transaction rows.
-    const unrelated = [['recurring'], ['categories'], ['payees'], ['recurring-settings']] as const
+    // Nor are the holdings: their list reads no transaction (#2457).
+    const unrelated = [['recurring'], ['assets'], ['categories'], ['payees'], ['recurring-settings']] as const
     for (const key of [...affected, ...unrelated]) queryClient.setQueryData(key, [])
 
     invalidateFinancialQueries(queryClient)

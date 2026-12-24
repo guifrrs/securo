@@ -79,6 +79,7 @@ import {
   PORTFOLIO_RANGE_OPTIONS,
   filterPortfolioTrend,
   loadPortfolioRange,
+  incomeStartDate,
   portfolioRangeWindow,
   savePortfolioRange,
   type PortfolioRangeKey,
@@ -95,6 +96,9 @@ import {
   unitsInputValue,
 } from '@/lib/format'
 import { assetErrorMessage } from '@/lib/asset-error-message'
+import { AssetIncomeSection } from '@/components/asset-income'
+import { AssetIncomeTab } from '@/components/asset-income-tab'
+import { CHART_COLORS } from '@/lib/chart-colors'
 import {
   loadHoldingSort,
   nextHoldingSort,
@@ -278,8 +282,14 @@ function splitRatio(tx: AssetTransaction, locale: string): string {
   return formatSplitRatio(tx.old_units ?? 0, tx.new_units ?? 0, locale)
 }
 
-type AssetsTab = 'holdings' | 'transactions' | 'performance'
-const ASSETS_TABS: AssetsTab[] = ['holdings', 'transactions', 'performance']
+type AssetsTab = 'holdings' | 'transactions' | 'income' | 'performance'
+const ASSETS_TABS: AssetsTab[] = ['holdings', 'transactions', 'income', 'performance']
+const ASSETS_TAB_LABELS: Record<AssetsTab, string> = {
+  holdings: 'assets.tabHoldings',
+  transactions: 'assets.tabTransactions',
+  income: 'assets.tabIncome',
+  performance: 'assets.tabPerformance',
+}
 const ASSETS_TAB_STORAGE_KEY = 'securo.assetsTab'
 
 function readInitialAssetsTab(): AssetsTab {
@@ -331,6 +341,26 @@ export default function AssetsPage() {
       // Storage unavailable: the tab just isn't remembered.
     }
   }
+  // The portfolio chart and the Income tab share the period.
+  const [portfolioRange, setPortfolioRange] = useState<PortfolioRangeKey>(loadPortfolioRange)
+  const selectPortfolioRange = (next: PortfolioRangeKey) => {
+    setPortfolioRange(next)
+    savePortfolioRange(next)
+  }
+  const fiscalYearStartMonth = (workspace?.tax_jurisdiction ?? '').toUpperCase() === 'IN' ? 4 : 1
+  // On a phone the tab bar can be wider than the screen: the open tab, picked,
+  // remembered or linked to, is brought into view. Only the bar scrolls:
+  // scrollIntoView would move the page too, and hide the bar under the header.
+  const tabBarRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const bar = tabBarRef.current
+    const tab = bar?.querySelector('[aria-pressed="true"]')
+    if (!bar || !tab) return
+    const barRect = bar.getBoundingClientRect()
+    const tabRect = tab.getBoundingClientRect()
+    if (tabRect.left < barRect.left) bar.scrollLeft -= barRect.left - tabRect.left
+    else if (tabRect.right > barRect.right) bar.scrollLeft += tabRect.right - barRect.right
+  }, [activeTab])
   // Holding id for the lightweight "add transaction to this holding" dialog,
   // opened from the holdings table ("+ add buys") and the inline ledger.
   const [addTxAssetId, setAddTxAssetId] = useState<string | null>(null)
@@ -536,6 +566,16 @@ export default function AssetsPage() {
     queryClient.refetchQueries({ queryKey: ['asset-trend'] })
     queryClient.refetchQueries({ queryKey: ['dashboard'] })
     queryClient.invalidateQueries({ queryKey: ['asset-performance'] })
+    // Received income names its holdings and follows their currency, sale and
+    // archiving.
+    queryClient.invalidateQueries({ queryKey: ['asset-incomes'] })
+  }
+
+  // A credit's chip and its link dialog name the holdings it pays out for: a
+  // holding renamed, archived or deleted (with its payouts) changes them.
+  function refreshPayoutChips() {
+    queryClient.invalidateQueries({ queryKey: ['transactions'] })
+    queryClient.invalidateQueries({ queryKey: ['asset-income-links'] })
   }
 
   const createMutation = useMutation({
@@ -553,6 +593,7 @@ export default function AssetsPage() {
       assets.update(id, data, { regenerateGrowth: _regenerateGrowth }),
     onSuccess: () => {
       refetchAssetViews()
+      refreshPayoutChips()
       setDialogOpen(false)
       setEditingAsset(null)
       toast.success(t('assets.updated'))
@@ -564,6 +605,7 @@ export default function AssetsPage() {
     mutationFn: (id: string) => assets.delete(id),
     onSuccess: () => {
       refetchAssetViews()
+      refreshPayoutChips()
       setDeletingId(null)
       if (expandedId === deletingId) setExpandedId(null)
       toast.success(t('assets.deleted'))
@@ -683,6 +725,8 @@ export default function AssetsPage() {
       queryClient.refetchQueries({ queryKey: ['assets'] })
       queryClient.refetchQueries({ queryKey: ['portfolio-trend'] })
       queryClient.invalidateQueries({ queryKey: ['asset-performance'] })
+      // A collection's income is that of its wallets.
+      queryClient.invalidateQueries({ queryKey: ['asset-incomes'] })
       setDeletingWalletId(null)
       toast.success(t('assets.walletDeleted'))
     },
@@ -697,6 +741,8 @@ export default function AssetsPage() {
       queryClient.refetchQueries({ queryKey: ['asset-groups'] })
       queryClient.refetchQueries({ queryKey: ['portfolio-trend'] })
       queryClient.invalidateQueries({ queryKey: ['asset-performance'] })
+      // A collection's income is that of its wallets.
+      queryClient.invalidateQueries({ queryKey: ['asset-incomes'] })
       setMovingAsset(null)
       toast.success(t('assets.moved'))
     },
@@ -1392,6 +1438,8 @@ export default function AssetsPage() {
                 canWrite={canWrite}
               />
             )}
+            {/* Payouts move no units, so a synced holding takes them too (#2457). */}
+            <AssetIncomeSection asset={asset} canWrite={canWrite} mask={mask} />
           </>
         )}
       </div>
@@ -1712,32 +1760,29 @@ export default function AssetsPage() {
 
       {/* Holdings (consolidated by ticker) vs. the buy/sell ledger (#235) */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-lg border border-border p-0.5 bg-muted/40">
-          <button
-            onClick={() => setActiveTab('holdings')}
-            aria-pressed={activeTab === 'holdings'}
-            className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${activeTab === 'holdings' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
-          >
-            {t('assets.tabHoldings')}
-          </button>
-          <button
-            onClick={() => setActiveTab('transactions')}
-            aria-pressed={activeTab === 'transactions'}
-            className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${activeTab === 'transactions' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
-          >
-            {t('assets.tabTransactions')}
-          </button>
-          <button
-            onClick={() => setActiveTab('performance')}
-            aria-pressed={activeTab === 'performance'}
-            className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors inline-flex items-center gap-1.5 ${activeTab === 'performance' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
-          >
-            <Activity size={14} />
-            {t('assets.tabPerformance')}
-          </button>
+        {/* One row in every language: on a phone it fills the width, and labels
+            that don't fit scroll by swipe, as on Reports and Notifications. */}
+        <div
+          ref={tabBarRef}
+          className="w-full overflow-x-auto rounded-lg border border-border bg-muted/40 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:w-auto sm:max-w-full"
+          data-testid="assets-tab-bar"
+        >
+          <div className="flex w-max min-w-full items-center p-0.5 sm:gap-1">
+            {ASSETS_TABS.map((tab) => (
+              <button
+                key={tab}
+                onClick={() => setActiveTab(tab)}
+                aria-pressed={activeTab === tab}
+                className={`inline-flex min-h-11 min-w-11 grow shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:min-h-0 sm:min-w-0 sm:grow-0 sm:px-3 ${activeTab === tab ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+              >
+                {tab === 'performance' && <Activity size={14} className="hidden sm:block" />}
+                {t(ASSETS_TAB_LABELS[tab])}
+              </button>
+            ))}
+          </div>
         </div>
-        {/* Archived holdings never enter performance, so the toggle is moot there. */}
-        {activeTab !== 'performance' && (
+        {/* Archived holdings never enter performance or income, so the toggle is moot there. */}
+        {activeTab !== 'performance' && activeTab !== 'income' && (
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
             <input
               type="checkbox"
@@ -1759,6 +1804,17 @@ export default function AssetsPage() {
           mask={mask}
           canWrite={canWrite}
           onChanged={refetchAssetViews}
+        />
+      ) : activeTab === 'income' && workspace ? (
+        <AssetIncomeTab
+          key={workspace.id}
+          workspaceId={workspace.id}
+          assetGroupIds={activeWalletIds}
+          currency={userCurrency}
+          range={portfolioRange}
+          onRangeChange={selectPortfolioRange}
+          startDate={incomeStartDate(portfolioRange, today ?? localDateString(), fiscalYearStartMonth)}
+          canWrite={canWrite}
         />
       ) : activeTab === 'performance' && workspace ? (
         <PortfolioPerformance
@@ -1810,7 +1866,9 @@ export default function AssetsPage() {
               dateLocale={dateLocale}
               mask={mask}
               today={today ?? localDateString()}
-              fyStartMonth={(workspace?.tax_jurisdiction ?? '').toUpperCase() === 'IN' ? 4 : 1}
+              fyStartMonth={fiscalYearStartMonth}
+              rangeKey={portfolioRange}
+              onRangeChange={selectPortfolioRange}
             />
           )}
 
@@ -2548,9 +2606,6 @@ export default function AssetsPage() {
   )
 }
 
-// The theme's series colors, as every chart uses them.
-const PORTFOLIO_COLORS = Array.from({ length: 12 }, (_, i) => `var(--chart-${i + 1})`)
-
 function PortfolioChart({
   data,
   invested,
@@ -2561,6 +2616,8 @@ function PortfolioChart({
   mask,
   today,
   fyStartMonth,
+  rangeKey,
+  onRangeChange,
 }: {
   data: {
     assets: { id: string; name: string; type: string; group_id: string | null; first_date: string | null }[]
@@ -2575,6 +2632,8 @@ function PortfolioChart({
   mask: (v: string) => string
   today: string
   fyStartMonth: number
+  rangeKey: PortfolioRangeKey
+  onRangeChange: (next: PortfolioRangeKey) => void
 }) {
   const { t } = useTranslation()
   // Default to the single Total area with the Invested line: the simple view.
@@ -2586,11 +2645,6 @@ function PortfolioChart({
   const [drawMode, setDrawMode] = useState<'stacked' | 'lines'>('stacked')
   const [selectedSeriesKey, setSelectedSeriesKey] = useState<string | null>(null)
   const isStacked = mode === 'total' || drawMode === 'stacked'
-  const [rangeKey, setRangeKey] = useState<PortfolioRangeKey>(loadPortfolioRange)
-  const selectRange = (next: PortfolioRangeKey) => {
-    setRangeKey(next)
-    savePortfolioRange(next)
-  }
 
   const activeWindow = useMemo(
     () => portfolioRangeWindow(rangeKey, today, fyStartMonth),
@@ -2610,7 +2664,7 @@ function PortfolioChart({
         {
           key: 'total_all',
           name: t('assets.total'),
-          color: PORTFOLIO_COLORS[0],
+          color: CHART_COLORS[0],
           sourceAssetIds: data.assets.map((a) => a.id),
         },
       ]
@@ -2625,7 +2679,7 @@ function PortfolioChart({
       const s = data.assets.map((a, i) => ({
         key: a.id,
         name: a.name,
-        color: PORTFOLIO_COLORS[i % PORTFOLIO_COLORS.length],
+        color: CHART_COLORS[i % CHART_COLORS.length],
         sourceAssetIds: [a.id],
       }))
       return { series: s, displayTrend: data.trend }
@@ -2661,7 +2715,7 @@ function PortfolioChart({
       s.push({
         key: `w_${gid}`,
         name: wallet?.name ?? t('assets.ungrouped'),
-        color: wallet?.color ?? PORTFOLIO_COLORS[fallbackColorIdx++ % PORTFOLIO_COLORS.length],
+        color: wallet?.color ?? CHART_COLORS[fallbackColorIdx++ % CHART_COLORS.length],
         sourceAssetIds: assetIds,
       })
     }
@@ -2670,7 +2724,7 @@ function PortfolioChart({
       s.push({
         key: aid,
         name: asset?.name ?? aid,
-        color: PORTFOLIO_COLORS[fallbackColorIdx++ % PORTFOLIO_COLORS.length],
+        color: CHART_COLORS[fallbackColorIdx++ % CHART_COLORS.length],
         sourceAssetIds: [aid],
       })
     }
@@ -2838,7 +2892,7 @@ function PortfolioChart({
                   key={opt.key}
                   type="button"
                   aria-pressed={rangeKey === opt.key}
-                  onClick={() => selectRange(opt.key)}
+                  onClick={() => onRangeChange(opt.key)}
                   className={`shrink-0 whitespace-nowrap px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                     rangeKey === opt.key
                       ? 'bg-card text-foreground shadow-sm'

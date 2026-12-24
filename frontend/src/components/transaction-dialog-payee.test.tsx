@@ -48,7 +48,9 @@ function renderWritable(payeeList: Payee[] = [], listImpl?: () => Promise<Payee[
     jurisdictions: [],
   })
   return renderWithProviders(
-    <WorkspaceContext.Provider value={{ canWrite: true } as unknown as React.ContextType<typeof WorkspaceContext>}>
+    <WorkspaceContext.Provider
+      value={{ canWrite: true, hasModule: () => true } as unknown as React.ContextType<typeof WorkspaceContext>}
+    >
       <TransactionDialog
         open
         onClose={vi.fn()}
@@ -174,7 +176,9 @@ describe('TransactionDialog payee form (#1069)', () => {
     vi.spyOn(payees, 'list').mockResolvedValue([saved])
     vi.spyOn(groups, 'list').mockResolvedValue([])
     const { user } = renderWithProviders(
-      <WorkspaceContext.Provider value={{ canWrite: false } as unknown as React.ContextType<typeof WorkspaceContext>}>
+      <WorkspaceContext.Provider
+        value={{ canWrite: false, hasModule: () => true } as unknown as React.ContextType<typeof WorkspaceContext>}
+      >
         <TransactionDialog
           open
           onClose={vi.fn()}

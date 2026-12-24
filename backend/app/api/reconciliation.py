@@ -59,6 +59,7 @@ from app.schemas.reconciliation import (
     SuggestionRead,
 )
 from app.services import (
+    asset_income_service,
     invoice_service,
     reconciliation_history_service as history,
     reconciliation_portability as portability,
@@ -559,6 +560,13 @@ async def _settle(
                 "suggestion_stale",
                 "These transactions changed since we asked. Check them again.",
             )
+        for leg in legs:
+            if await asset_income_service.is_linked(session, leg.id):
+                # Linked to a holding since we asked.
+                raise invoice_service.InvoiceError(
+                    "suggestion_stale",
+                    "These transactions changed since we asked. Check them again.",
+                )
         pair_id = uuid.uuid4()
         for leg in legs:
             leg.transfer_pair_id = pair_id

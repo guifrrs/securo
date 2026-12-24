@@ -124,6 +124,33 @@ const KNOWN_CODES: Record<string, string> = {
   import_undo_oversell: 'import.undoOversell',
   import_undo_too_large: 'import.undoTooLarge',
   user_sole_owner: 'admin.users.soleOwner',
+  // A holding's payouts and the credits behind them (ADR 0094). `no_rate`
+  // carries `from`, `to` and `date`.
+  asset_income_not_credit: 'assetIncome.errors.notCredit',
+  asset_income_transfer_leg: 'assetIncome.errors.transferLeg',
+  asset_income_zero_amount: 'assetIncome.errors.noAmount',
+  asset_income_bookkeeping_source: 'assetIncome.errors.bookkeepingSource',
+  asset_income_ignored: 'assetIncome.errors.ignored',
+  asset_income_holding_twice: 'assetIncome.errors.duplicateHolding',
+  asset_income_parts_over_credit: 'assetIncome.errors.partsExceed',
+  asset_income_part_missing: 'assetIncome.errors.partMissing',
+  asset_income_part_not_positive: 'assetIncome.errors.partNotPositive',
+  asset_income_no_rate: 'assetIncome.errors.noRate',
+  asset_income_converted_part_same_currency: 'assetIncome.errors.convertedPartSameCurrency',
+  asset_income_tax_not_below_gross: 'assetIncome.errors.taxTooHigh',
+  asset_income_gross_too_large: 'assetIncome.errors.grossTooLarge',
+  asset_income_linked_amount: 'assetIncome.errors.linkedAmount',
+  asset_income_linked_date: 'assetIncome.errors.linkedDate',
+  asset_income_other_workspace: 'assetIncome.errors.otherWorkspace',
+  asset_income_asset_not_found: 'assetIncome.errors.holdingNotFound',
+  asset_income_edit_direction: 'assetIncome.errors.unlinkBeforeDirection',
+  asset_income_edit_currency: 'assetIncome.errors.unlinkBeforeCurrency',
+  asset_income_edit_below_linked: 'assetIncome.errors.amountBelowLinked',
+  asset_income_transfer_linked: 'assetIncome.errors.unlinkBeforeTransfer',
+  // A save from a form opened before the links or the holding's currency
+  // changed (409): `currency_changed` carries `currency`.
+  asset_income_links_changed: 'assetIncome.errors.linksChanged',
+  asset_income_currency_changed: 'assetIncome.errors.currencyChanged',
 }
 
 export function translateApiMessage(message: string): string {

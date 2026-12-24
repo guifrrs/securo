@@ -33,6 +33,7 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 - **Lote 10** (2026-12-24): aba Performance dos ativos, com retorno ponderado por tempo e por dinheiro, risco, índices e índices compostos. Também a linha de valor investido, o seletor de período, o retorno total e a ordenação das tabelas. O gráfico mantém a seleção de série da fork, e a linha de investido some com uma série isolada. As migrações 134, 135, 144 e 157 viraram `fork_010` a `fork_013`. O recharts subiu para 3.11.3. Ficaram de fora a ferramenta do MCP (#2438), as oito casas decimais (#2028) e a reordenação manual (#1941).
 - **Lote 11** (2026-12-24): gráfico de histórico e projeção nas metas que não são manuais, e a simulação de mover um pagamento previsto no relatório de fluxo de caixa. Sem migração. O `format.ts` ganhou `toCents` e `readTypedAmount`, sem a regra nova de separadores do upstream.
 - **Lote 12** (2026-12-24): extras pequenos. Importação de XLSX e mais formatos de data, parcelas já lançadas nas séries manuais e nova transação já na conta filtrada. Sem migração. Os anexos passam a aceitar CSV.
+- **Lote 13** (2026-12-24): proventos. Um pagamento de ativo pode ser lançado no ativo ou ligado ao crédito que o trouxe, e a aba Proventos soma por mês, tipo e ativo. A migração 172 virou `fork_014`. O nome de ativo personalizado (#2454), o preenchimento pelo mercado (#2385) e as partes de reembolso ficaram de fora.
 
 ## Features
 
@@ -59,9 +60,9 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | Retorno sobre o custo | Na aba de performance; depende de #1096 | [#2611](https://github.com/securo-finance/securo/pull/2611) | `ed97f6f2` | 🟠 Médio | ✅ lote 10 |
 | Período Tudo na performance | Depende de #1096 | [#2612](https://github.com/securo-finance/securo/pull/2612) | `597a08ca` | 🔴 Pesado | ✅ lote 10 |
 | Preservar o nome do ativo | O sync não troca o nome que a pessoa deu | [#2454](https://github.com/securo-finance/securo/pull/2454) | `1ff9483e` | 🔴 Pesado | ⬜ |
-| Proventos nos ativos | Registra dividendos e JCP e liga aos créditos que os pagaram | [#2532](https://github.com/securo-finance/securo/pull/2532) | `e36d3517` | 🔴 Pesado | ⬜ |
+| Proventos nos ativos | Registra dividendos e JCP e liga aos créditos que os pagaram | [#2532](https://github.com/securo-finance/securo/pull/2532) | `e36d3517` | 🔴 Pesado | ✅ lote 13 |
 | Retorno ajustado por fluxo | Retorno de cada ativo descontando aportes e resgates | [#2449](https://github.com/securo-finance/securo/pull/2449) | `b46116c8` | 🔴 Pesado | ⬜ |
-| Aba de proventos | Proventos por mês, ativo e tipo; depende de #2532 | [#2663](https://github.com/securo-finance/securo/pull/2663) | `ce9c28ad` | 🔴 Pesado | ⬜ |
+| Aba de proventos | Proventos por mês, ativo e tipo; depende de #2532 | [#2663](https://github.com/securo-finance/securo/pull/2663) | `ce9c28ad` | 🔴 Pesado | ✅ lote 13 |
 
 ### Transações, contas e cartão
 
@@ -236,7 +237,7 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | explain the return methods in plain words in Performance | assets | [#2614](https://github.com/securo-finance/securo/pull/2614) | `cd814d77` | 🟠 Médio | ✅ lote 10 |
 | write holding percentages in the display number format | assets | [#2617](https://github.com/securo-finance/securo/pull/2617) | `3c50ac8a` | 🟠 Médio | ✅ lote 10 |
 | fit the Performance period and method buttons on a narrow phone | assets | [#2621](https://github.com/securo-finance/securo/pull/2621) | `140443b8` | 🟠 Médio | ✅ lote 10 |
-| address the Income tab's review suggestions | assets | [#2673](https://github.com/securo-finance/securo/pull/2673) | `85081364` | 🔴 Pesado | ⬜ |
+| address the Income tab's review suggestions | assets | [#2673](https://github.com/securo-finance/securo/pull/2673) | `85081364` | 🔴 Pesado | ✅ lote 13 |
 
 ### Transações, contas e cartão
 

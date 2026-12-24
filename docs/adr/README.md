@@ -66,3 +66,4 @@ Each file here records one decision about how Securo is built: what we chose, wh
 | [0085](0085-card-bill-settlement.md) | A card bill is settled by the payments made after it closes |
 | [0086](0086-the-category-decides-what-a-credit-means.md) | The category decides whether a credit is income or money back |
 | [0065](0065-portfolio-risk-metrics.md) | Portfolio risk metrics come from the same flow-adjusted returns as the Performance chart |
+| [0094](0094-asset-payouts-in-their-own-table.md) | A holding's payouts live in their own table and can be linked to the credits that brought them in |

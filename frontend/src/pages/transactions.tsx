@@ -55,6 +55,7 @@ import {
   CheckCheck,
   CircleDashed,
   Clock,
+  Coins,
   HelpCircle,
   Info,
   Paperclip,
@@ -100,6 +101,8 @@ import { MakeRecurringDialog } from '@/components/make-recurring-dialog'
 import { useSidebarState } from '@/contexts/sidebar-state-context'
 import { cn } from '@/lib/utils'
 import { LinkTransferDialog } from '@/components/link-transfer-dialog'
+import { AssetIncomeLinkDialog, AssetLinkChip } from '@/components/asset-income'
+import { canLinkAsPayout } from '@/lib/asset-payout'
 import { BulkAddToGroupDialog, type BulkAddToGroupSubmission } from '@/components/bulk-add-to-group-dialog'
 import { TransactionsFilterBar } from '@/components/transactions-filter-bar'
 import { TransactionCalendarView } from '@/components/transaction-calendar-view'
@@ -147,6 +150,7 @@ export default function TransactionsPage() {
   const { user } = useAuth()
   const { activeAccountIds } = useCollectionFilter()
   const { current: currentWorkspace, canWrite, hasModule } = useWorkspace()
+  const assetsOn = hasModule('assets')
   const userCurrency = user?.preferences?.currency_display ?? 'USD'
   const queryClient = useQueryClient()
   const [page, setPage] = useState(1)
@@ -288,6 +292,7 @@ export default function TransactionsPage() {
   const [receiptDialogOpen, setReceiptDialogOpen] = useState(false)
   const { enabled: documentAiEnabled } = useDocumentAiStatus()
   const [linkTransferDialogOpen, setLinkTransferDialogOpen] = useState(false)
+  const [assetLinkTarget, setAssetLinkTarget] = useState<Transaction | null>(null)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [lastSelectedId, setLastSelectedId] = useState<string | null>(null)
   const grid = useTransactionsGridState()
@@ -1547,6 +1552,15 @@ export default function TransactionsPage() {
                 <span className="truncate">{t('transactions.recurringBadge')}</span>
               </span>
             )}
+            {/* The API sends the links only with the assets module on; the
+                dialog behind the click goes through the module's routes. A
+                viewer opens it to read the links. */}
+            {tx.asset_links && tx.asset_links.length > 0 && (
+              <AssetLinkChip
+                links={tx.asset_links}
+                onClick={assetsOn && !tx.is_shared ? () => setAssetLinkTarget(tx) : undefined}
+              />
+            )}
             {tx.installment_number != null && tx.total_installments != null && (
               <span
                 className="inline-flex shrink-0 items-center text-[10px] font-bold tabular-nums text-amber-700 dark:text-amber-400 bg-amber-100 dark:bg-amber-500/20 border border-amber-200 dark:border-amber-500/30 px-1.5 py-0.5 rounded-full"
@@ -1749,6 +1763,15 @@ export default function TransactionsPage() {
     canWrite && selectedIds.size === 1 ? filteredItems.find((tx) => selectedIds.has(tx.id)) : undefined
   const duplicableTx =
     selectedSingleTx && !selectedSingleTx.is_shared && !selectedSingleTx.transfer_pair_id ? selectedSingleTx : null
+  // A payout comes in as a credit; the server refuses a transfer leg too.
+  // Offered where the server would accept the link, and where links already
+  // exist so they can be edited or removed.
+  const assetLinkableTx =
+    assetsOn &&
+    selectedSingleTx &&
+    (canLinkAsPayout(selectedSingleTx) || (selectedSingleTx.asset_links?.length ?? 0) > 0)
+      ? selectedSingleTx
+      : null
   // The flag action unflags when every selected row is already flagged,
   // and flags the whole selection otherwise.
   const selectedRows = filteredItems.filter((tx) => selectedIds.has(tx.id))
@@ -2207,6 +2230,15 @@ export default function TransactionsPage() {
                             <TagIcon className="me-2 h-4 w-4" />
                             {t('transactions.bulkAddTags')}
                           </ContextMenuItem>
+
+                          {assetLinkableTx && (
+                            <ContextMenuItem onSelect={() => setAssetLinkTarget(assetLinkableTx)}>
+                              <Coins className="me-2 h-4 w-4" />
+                              {assetLinkableTx.asset_links?.length
+                                ? t('assetIncome.editLink')
+                                : t('assetIncome.linkAction')}
+                            </ContextMenuItem>
+                          )}
 
                           {selectedSingleTx && (
                             <ContextMenuItem onSelect={() => handleCreateRuleFromTransaction(selectedSingleTx)}>
@@ -2678,6 +2710,13 @@ export default function TransactionsPage() {
         loading={linkTransferMutation.isPending || createCounterpartMutation.isPending}
       />
 
+      {assetsOn && (
+        <AssetIncomeLinkDialog
+          open={assetLinkTarget != null}
+          onClose={() => setAssetLinkTarget(null)}
+          transaction={assetLinkTarget}
+        />
+      )}
       {/* Transfer Dialog */}
       {documentAiEnabled && <ReceiptScanDialog open={receiptDialogOpen} onOpenChange={setReceiptDialogOpen} />}
       <TransferDialog
