@@ -3,7 +3,7 @@ import logging
 import re
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any, Literal, Optional
@@ -21,6 +21,7 @@ from app.core.money import (
     MAX_MONEY_AMOUNT,
     MoneyOutOfRange,
     as_stored_amount,
+    bounded_asset_value,
     bounded_fx_rate,
     quantize_bounded_conversion,
 )
@@ -358,6 +359,127 @@ def _sync_assets_enabled(settings: Optional[dict]) -> bool:
     connection via Connection settings without disabling account/transaction sync.
     """
     return (settings or {}).get("sync_assets", True) is not False
+
+
+# Present in BankConnection.settings once a workspace owner has turned on
+# trade import from the Performance tab. Provider trades only serve that tab
+# and cost a request per holding, so bank sync imports them only for these
+# connections.
+# Maps each holding whose trades did not add up to the share count they were
+# checked against, so it is not fetched again until that count changes.
+_HOLDING_TRADES = "holding_trades"
+# Why each holding in _HOLDING_TRADES could not be used, for the owner to see.
+_HOLDING_TRADE_ISSUES = "holding_trade_issues"
+# Holdings first listed already withdrawn whose trades did not add up, so
+# they are not fetched again on every sync (issue #1872).
+_CLOSED_HOLDING_TRADES = "closed_holding_trades"
+# Failed requests per holding in that position; after a few it counts as
+# checked, so a request that always fails doesn't cost one every sync.
+_CLOSED_HOLDING_TRADE_FAILURES = "closed_holding_trade_failures"
+_CLOSED_HOLDING_TRADE_ATTEMPTS = 3
+# Last day every open holding's trades were fetched, whether or not its
+# share count moved: a sale and a buy-back of the same quantity leave the
+# count unchanged and would otherwise never be imported (issue #1872).
+_HOLDING_TRADES_REFRESHED = "holding_trades_refreshed"
+_HOLDING_TRADES_REFRESH_DAYS = 30
+
+HoldingTradeIssueStatus = Literal["incomplete", "no_history"]
+
+
+@dataclass(frozen=True)
+class HoldingTradeIssue:
+    """A connected holding whose provider trades could not be imported."""
+
+    connection_id: uuid.UUID
+    asset_id: uuid.UUID
+    name: str
+    ticker: Optional[str]
+    status: HoldingTradeIssueStatus
+
+
+async def holding_trade_import_status(
+    session: AsyncSession, workspace_id: uuid.UUID
+) -> tuple[bool, bool, list[HoldingTradeIssue]]:
+    """Whether the workspace has synced holdings, whether every connection
+    holding them already imports their trades, and the holdings whose
+    provider history could not be reconciled with their share count.
+
+    A holding checked before reasons were recorded is reported as
+    ``incomplete``: its stored share count shows the provider's history did
+    not add up.
+    """
+    connections = (
+        await session.execute(
+            select(BankConnection).where(
+                BankConnection.workspace_id == workspace_id,
+                exists().where(Asset.connection_id == BankConnection.id),
+            )
+        )
+    ).scalars().all()
+    if not connections:
+        return False, False, []
+    enabled = all(_HOLDING_TRADES in (c.settings or {}) for c in connections)
+
+    unresolved = {
+        connection.id: (connection.settings or {}).get(_HOLDING_TRADES) or {}
+        for connection in connections
+    }
+    issues: list[HoldingTradeIssue] = []
+    if any(unresolved.values()):
+        assets = (
+            await session.execute(
+                select(Asset).where(
+                    Asset.connection_id.in_(
+                        [cid for cid, unmatched in unresolved.items() if unmatched]
+                    ),
+                    Asset.is_archived.is_(False),
+                )
+            )
+        ).scalars().all()
+        by_holding = {(asset.connection_id, asset.external_id): asset for asset in assets}
+        for connection in connections:
+            reasons = (connection.settings or {}).get(_HOLDING_TRADE_ISSUES) or {}
+            for external_id in unresolved[connection.id]:
+                asset = by_holding.get((connection.id, external_id))
+                if asset is None:
+                    continue
+                reason = reasons.get(external_id)
+                issues.append(
+                    HoldingTradeIssue(
+                        connection_id=connection.id,
+                        asset_id=asset.id,
+                        name=asset.name,
+                        ticker=asset.ticker,
+                        status=reason if reason == "no_history" else "incomplete",
+                    )
+                )
+    issues.sort(key=lambda issue: (issue.name.casefold(), str(issue.asset_id)))
+    return True, enabled, issues
+
+
+async def enable_holding_trades(session: AsyncSession, workspace_id: uuid.UUID) -> None:
+    """Start importing provider trades for the workspace's connections.
+
+    An explicit owner action: it adds provider requests to every sync of
+    connections the owner may not share with the viewer. A connection in
+    the middle of a sync is skipped rather than waited for; asking again
+    picks it up.
+    """
+
+    def pending(connection: BankConnection) -> bool:
+        return _HOLDING_TRADES not in (connection.settings or {})
+
+    connections = select(BankConnection).where(BankConnection.workspace_id == workspace_id)
+    if not any(pending(c) for c in (await session.execute(connections)).scalars()):
+        return
+    # Re-read under the lock so a sync's own settings changes are not lost.
+    locked = await session.execute(
+        connections.with_for_update(skip_locked=True).execution_options(populate_existing=True)
+    )
+    for connection in locked.scalars():
+        if pending(connection):
+            connection.settings = {**(connection.settings or {}), _HOLDING_TRADES: {}}
+    await session.commit()
 
 
 def _account_balance(
@@ -707,11 +829,17 @@ async def _sync_holdings(
     connection: BankConnection,
     credentials: dict,
     holdings: Optional[list[HoldingData]] = None,
+    retry_unresolved_trades: bool = False,
+    provider: BankProvider | None = None,
 ) -> None:
     """Fetch investment holdings from the provider and upsert them as Assets.
 
     ``holdings`` lets a caller pass a payload it already fetched with
     ``_fetch_holdings``; when omitted the provider is called here.
+    ``provider`` is the connection's resolved provider, when the caller has
+    it (a plugin's connection always passes it); otherwise it is looked up.
+    ``retry_unresolved_trades`` asks the provider again for trade histories
+    that did not add up last time (see ``_sync_holding_trades``).
 
     Each holding becomes one Asset (type="investment") keyed by
     (workspace_id, source, external_id). Every sync appends an AssetValue row
@@ -727,7 +855,7 @@ async def _sync_holdings(
     bank-account sync that just succeeded.
     """
     if holdings is None:
-        holdings = await _fetch_holdings(session, connection, credentials)
+        holdings = await _fetch_holdings(session, connection, credentials, provider)
         if holdings is None:
             return
 
@@ -984,6 +1112,23 @@ async def _sync_holdings(
     existing_by_external: dict[str, Asset] = {
         asset.external_id: asset for asset in existing_assets if asset.external_id
     }
+    trade_provider: BankProvider | None = None
+    if _HOLDING_TRADES in (connection.settings or {}):
+        try:
+            trade_provider = provider or get_provider(
+                connection.provider, settings=await resolve_settings(session)
+            )
+        except ValueError:
+            logger.exception("Provider %s is not configured; skipping trades", source)
+        else:
+            holdings = await _fetch_first_listed_closed(
+                connection,
+                trade_provider,
+                credentials,
+                holdings,
+                existing_by_external,
+                retry_unresolved=retry_unresolved_trades,
+            )
     archive_candidates: dict[str, Asset] = {
         asset.external_id: asset
         for asset in existing_assets
@@ -1007,7 +1152,8 @@ async def _sync_holdings(
         #     AssetValues remain visible in reports. No new AssetValue —
         #     appending today's zero would bury the real closing value.
         # A position opened and closed between two syncs still has a history
-        # when its trades come along: it's imported, and its ledger sells it.
+        # when its trades come along (reported with it, or fetched first by
+        # _fetch_first_listed_closed): it's imported, and its ledger sells it.
         closed_with_history = (
             holding.is_withdrawn
             and existing is None
@@ -1099,15 +1245,27 @@ async def _sync_holdings(
         # Respect a user-set sell_date: if they've marked the asset as
         # sold we stop recording new values even when the provider still
         # reports the position. Historical values stay; current totals
-        # already exclude it via the sell_date filter in rollups.
-        if asset.sell_date is None:
-            await _upsert_asset_value_for_today(session, asset, holding.current_value, today, holding.unit_price)
+        # already exclude it via the sell_date filter in rollups. A holding
+        # imported already closed gets no value today: its ledger sells it
+        # months ago, and a zero dated today would read as its last value.
+        if asset.sell_date is None and not holding.is_withdrawn:
+            await _store_todays_snapshot(session, asset, holding, today)
 
     for ext_id, asset in archive_candidates.items():
         if ext_id not in seen and not asset.is_archived:
             asset.is_archived = True
 
     await _sync_holding_trades(session, source, holdings, synced_assets)
+    if trade_provider is not None:
+        await _import_holding_trades(
+            session,
+            connection,
+            trade_provider,
+            credentials,
+            holdings,
+            synced_assets,
+            retry_unresolved=retry_unresolved_trades,
+        )
 
     # Sync owns its wallets: drop any it emptied by re-attribution above
     # (e.g. the single connection-named wallet that predates per-institution
@@ -1151,8 +1309,11 @@ def _reconciled_trades(
 
     Replaying every buy and sell must land on the quantity the provider
     reports now (zero once withdrawn) without ever going below zero. Each
-    trade's quantity may carry the provider's rounding, so the check allows
-    one millionth of the largest lot (at least 0.0001).
+    trade's quantity may carry the provider's rounding (e.g. CDB quotas), so
+    the check allows one millionth of the largest lot (at least 0.0001).
+    Providers occasionally repeat a trade under a new id; when the full list
+    doesn't add up, exact repeats are dropped and the replay is checked
+    again. Anything that still doesn't add up is incomplete and not used.
     """
     target = _trade_target(holding)
     if target is None or not trades:
@@ -1160,12 +1321,28 @@ def _reconciled_trades(
     ordered = sorted(trades, key=lambda t: (t.date, t.kind != "buy", t.external_id))
     largest = max([abs(target), *(trade.quantity for trade in trades)])
     tolerance = max(Decimal("0.0001"), largest * Decimal("0.000001"))
-    position = Decimal("0")
+
+    def replays(candidate: list[HoldingTradeData]) -> bool:
+        position = Decimal("0")
+        for trade in candidate:
+            position += trade.quantity if trade.kind == "buy" else -trade.quantity
+            if position < -tolerance:
+                return False
+        return abs(position - target) <= tolerance
+
+    if replays(ordered):
+        return ordered
+    unique: list[HoldingTradeData] = []
+    fingerprints: set[tuple] = set()
     for trade in ordered:
-        position += trade.quantity if trade.kind == "buy" else -trade.quantity
-        if position < -tolerance:
-            return None
-    return ordered if abs(position - target) <= tolerance else None
+        fingerprint = (trade.kind, trade.date, trade.quantity, trade.price, trade.fee)
+        if fingerprint in fingerprints:
+            continue
+        fingerprints.add(fingerprint)
+        unique.append(trade)
+    if len(unique) < len(ordered) and replays(unique):
+        return unique
+    return None
 
 
 def _trade_from_row(tx: AssetTransaction) -> HoldingTradeData:
@@ -1177,6 +1354,75 @@ def _trade_from_row(tx: AssetTransaction) -> HoldingTradeData:
         price=Decimal(str(tx.price)),
         fee=Decimal(str(tx.fee or 0)),
     )
+
+
+async def _write_reconciled_trades(
+    session: AsyncSession,
+    asset: Asset,
+    source: str,
+    rows: Sequence[AssetTransaction],
+    reconciled: list[HoldingTradeData],
+) -> None:
+    """Make the asset's `source` rows (`rows`) exactly the reconciled trades."""
+    stored = {tx.external_id: tx for tx in rows if tx.external_id}
+    wanted = {trade.external_id for trade in reconciled}
+    for tx in rows:
+        if tx.external_id not in wanted:
+            await session.delete(tx)
+    # The ledger replays same-day trades in creation order: stamp them in
+    # the order they reconciled in, so both replays agree.
+    stamp = datetime.now(timezone.utc)
+    for position, trade in enumerate(reconciled):
+        tx = stored.get(trade.external_id)
+        if tx is None:
+            tx = AssetTransaction(
+                asset_id=asset.id,
+                workspace_id=asset.workspace_id,
+                source=source,
+                external_id=trade.external_id,
+            )
+            session.add(tx)
+        tx.kind = trade.kind
+        tx.quantity = trade.quantity
+        tx.price = trade.price
+        tx.fee = trade.fee
+        tx.date = trade.date
+        tx.created_at = stamp + timedelta(microseconds=position)
+    await session.flush()
+
+
+async def _source_trade_rows(
+    session: AsyncSession, assets: list[Asset], source: str
+) -> dict[uuid.UUID, list[AssetTransaction]]:
+    """Each asset's stored ledger rows from `source`."""
+    by_asset: dict[uuid.UUID, list[AssetTransaction]] = {asset.id: [] for asset in assets}
+    if not assets:
+        return by_asset
+    rows = await session.execute(
+        select(AssetTransaction).where(
+            AssetTransaction.asset_id.in_(list(by_asset)),
+            AssetTransaction.source == source,
+        )
+    )
+    for tx in rows.scalars():
+        by_asset[tx.asset_id].append(tx)
+    return by_asset
+
+
+def _ledger_candidates(
+    holdings: list[HoldingData], synced_assets: dict[str, Asset]
+) -> list[HoldingData]:
+    """Holdings whose trades can be mirrored into the asset ledger."""
+    return [
+        holding
+        for holding in holdings
+        if (asset := synced_assets.get(holding.external_id)) is not None
+        # A market-priced asset is valued from its own ledger (units x
+        # quote): the user took over tracking it, so its trades stay theirs.
+        and asset.valuation_method != "market_price"
+        # Without a quantity there is nothing to check the trades against.
+        and _trade_target(holding) is not None
+    ]
 
 
 async def _sale_recorded_by_hand(session: AsyncSession, asset: Asset) -> bool:
@@ -1198,9 +1444,10 @@ async def _sync_holding_trades(
     holdings: list[HoldingData],
     synced_assets: dict[str, Asset],
 ) -> None:
-    """Mirror the trades a provider reports into each asset's ledger.
+    """Mirror the trades a provider reports with its holdings into each ledger.
 
-    The ledger lets performance count what was bought and sold instead of
+    For providers whose holdings carry their trades (plugin contract 1). The
+    ledger lets performance count what was bought and sold instead of
     inferring it from value changes. Stored trades of this connection's
     source are overlaid with the reported ones by `external_id` (the reported
     one wins, it may be a correction), so a provider that only reports recent
@@ -1209,33 +1456,21 @@ async def _sync_holding_trades(
     the stored ledger stays. Trades of any other source (entered by hand,
     imported) are never touched, and `units` stays the reported quantity.
     """
-    from app.services.asset_transaction_service import recompute_and_cache
-
     reported = [
         holding
-        for holding in holdings
+        for holding in _ledger_candidates(holdings, synced_assets)
         if holding.trades is not None
-        and (asset := synced_assets.get(holding.external_id)) is not None
-        # A market-priced asset is valued from its own ledger (units x
-        # quote): the user took over tracking it, so its trades stay theirs.
-        and asset.valuation_method != "market_price"
-        and _trade_target(holding) is not None
     ]
     if not reported:
         return
     await session.flush()
+    stored_rows = await _source_trade_rows(
+        session, [synced_assets[holding.external_id] for holding in reported], source
+    )
     for holding in reported:
         asset = synced_assets[holding.external_id]
-        rows = (
-            await session.execute(
-                select(AssetTransaction).where(
-                    AssetTransaction.asset_id == asset.id,
-                    AssetTransaction.source == source,
-                )
-            )
-        ).scalars().all()
-        stored = {tx.external_id: tx for tx in rows if tx.external_id}
-        merged = {external_id: _trade_from_row(tx) for external_id, tx in stored.items()}
+        rows = stored_rows[asset.id]
+        merged = {tx.external_id: _trade_from_row(tx) for tx in rows if tx.external_id}
         merged.update((trade.external_id, trade) for trade in holding.trades or [])
         reconciled = _reconciled_trades(holding, list(merged.values())) or _reconciled_trades(
             holding, list(holding.trades or [])
@@ -1247,50 +1482,290 @@ async def _sync_holding_trades(
                     asset.id,
                 )
             continue
-        # A sale the user recorded on a position the provider still holds
-        # stays recorded. One the ledger itself set (the position was sold
-        # out) follows the ledger, so buying again reopens the position.
-        sold = (
-            (asset.sell_date, asset.sell_price)
-            if not holding.is_withdrawn and await _sale_recorded_by_hand(session, asset)
-            else None
+        await _write_synced_ledger(session, asset, holding, source, rows, reconciled)
+
+
+async def _write_synced_ledger(
+    session: AsyncSession,
+    asset: Asset,
+    holding: HoldingData,
+    source: str,
+    rows: Sequence[AssetTransaction],
+    reconciled: list[HoldingTradeData],
+) -> None:
+    """Store a holding's reconciled provider trades and replay its ledger."""
+    from app.services.asset_transaction_service import recompute_and_cache
+
+    # A sale the user recorded stays recorded, even when the provider's
+    # history sells on another day. One the ledger itself set (the position
+    # was sold out) follows the ledger, so buying again reopens the position,
+    # and so does any date the sync stamped itself.
+    stamped_by_sync = (
+        asset.sell_date is not None
+        and (asset.external_metadata or {}).get(_PROVIDER_SELL_DATE_METADATA_KEY)
+        == asset.sell_date.isoformat()
+    )
+    sold = (
+        (asset.sell_date, asset.sell_price)
+        if not stamped_by_sync and await _sale_recorded_by_hand(session, asset)
+        else None
+    )
+    await _write_reconciled_trades(session, asset, source, rows, reconciled)
+    was_sold = asset.sell_date is not None
+    # Average price, realized gain and cost basis come from the ledger;
+    # the position stays what the provider reports.
+    await recompute_and_cache(session, asset, from_sync=True)
+    if holding.is_withdrawn and asset.sell_date is None:
+        # The trades closed the position within their rounding tolerance
+        # (see _reconciled_trades), so the replay left a sliver of units
+        # open: the provider says it is closed, and so does the ledger.
+        asset.units = Decimal("0")
+        asset.purchase_price = None
+        closed_on = max(
+            (trade.date for trade in reconciled if trade.kind == "sell"),
+            default=app_today(),
         )
-        wanted = {trade.external_id for trade in reconciled}
-        for tx in rows:
-            if tx.external_id not in wanted:
-                await session.delete(tx)
-        # The ledger replays same-day trades in creation order: stamp them in
-        # the order they reconciled in, so both replays agree.
-        stamp = datetime.now(timezone.utc)
-        for position, trade in enumerate(reconciled):
-            tx = stored.get(trade.external_id)
-            if tx is None:
-                tx = AssetTransaction(
-                    asset_id=asset.id,
-                    workspace_id=asset.workspace_id,
-                    source=source,
-                    external_id=trade.external_id,
-                )
-                session.add(tx)
-            tx.kind = trade.kind
-            tx.quantity = trade.quantity
-            tx.price = trade.price
-            tx.fee = trade.fee
-            tx.date = trade.date
-            tx.created_at = stamp + timedelta(microseconds=position)
+        asset.sell_date = closed_on
+        if sold is None:
+            # The ledger still holds the sliver, so mark the date as the
+            # sync's: otherwise a later sync would take it for one the user
+            # entered. A sale the user recorded is restored below and keeps
+            # no marker, even when it falls on the same day.
+            asset.external_metadata = {
+                **(asset.external_metadata or {}),
+                _PROVIDER_SELL_DATE_METADATA_KEY: closed_on.isoformat(),
+            }
+    if holding.quantity is not None and not holding.is_withdrawn:
+        asset.units = holding.quantity
+    if sold is not None:
+        asset.sell_date, asset.sell_price = sold
+    if was_sold and asset.sell_date is None and not holding.is_withdrawn:
+        # Reopened by this sync: the value step skipped it while it still
+        # read as sold, so record today's value now.
+        await _store_todays_snapshot(session, asset, holding, app_today())
+
+
+async def _fetch_first_listed_closed(
+    connection: BankConnection,
+    provider: BankProvider,
+    credentials: dict,
+    holdings: list[HoldingData],
+    existing_by_external: dict[str, Asset],
+    retry_unresolved: bool = False,
+) -> list[HoldingData]:
+    """`holdings`, with the trades of those first listed already withdrawn.
+
+    The sync skips a new holding that is already withdrawn unless its trades
+    show the position it closed, so for providers that serve trades on
+    request they are fetched here first. A holding whose trades add up comes
+    back carrying them and is imported like one opened and closed between two
+    syncs. One whose trades don't is remembered and not fetched again unless
+    the owner asks to retry; so is one whose request failed on three syncs,
+    and before that it is tried again next sync.
+    """
+    settings = connection.settings or {}
+    checked = set(settings.get(_CLOSED_HOLDING_TRADES) or [])
+    failures: dict[str, int] = dict(settings.get(_CLOSED_HOLDING_TRADE_FAILURES) or {})
+    first_listed = [
+        holding
+        for holding in holdings
+        if holding.is_withdrawn
+        and holding.trades is None
+        and holding.external_id not in existing_by_external
+    ]
+    targets = [
+        holding
+        for holding in first_listed
+        if retry_unresolved or holding.external_id not in checked
+    ]
+    fetched: dict[str, list[HoldingTradeData]] = {}
+    if targets:
+        try:
+            fetched = await provider.get_holding_trades(credentials, targets)
+        except Exception:  # noqa: BLE001
+            logger.exception("Failed to fetch closed holding trades for %s", connection.provider)
+
+    with_trades: dict[str, HoldingData] = {}
+    for holding in targets:
+        trades = fetched.get(holding.external_id)
+        if trades is None:
+            failures[holding.external_id] = failures.get(holding.external_id, 0) + 1
+            if failures[holding.external_id] >= _CLOSED_HOLDING_TRADE_ATTEMPTS:
+                checked.add(holding.external_id)
+                failures.pop(holding.external_id)
+            continue
+        failures.pop(holding.external_id, None)
+        if _reconciled_trades(holding, trades) is None:
+            checked.add(holding.external_id)
+        else:
+            checked.discard(holding.external_id)
+            with_trades[holding.external_id] = replace(holding, trades=trades)
+
+    # Only holdings still listed this way are worth remembering.
+    still_listed = {holding.external_id for holding in first_listed} - set(with_trades)
+    remembered = sorted(checked & still_listed)
+    failures = {key: count for key, count in failures.items() if key in still_listed}
+    if remembered != sorted(settings.get(_CLOSED_HOLDING_TRADES) or []) or failures != (
+        settings.get(_CLOSED_HOLDING_TRADE_FAILURES) or {}
+    ):
+        connection.settings = {
+            **settings,
+            _CLOSED_HOLDING_TRADES: remembered,
+            _CLOSED_HOLDING_TRADE_FAILURES: failures,
+        }
+    return [with_trades.get(holding.external_id, holding) for holding in holdings]
+
+
+def _trade_refresh_due(settings: dict, today: date) -> bool:
+    """Whether every open holding's trades are due to be fetched again."""
+    last = settings.get(_HOLDING_TRADES_REFRESHED)
+    try:
+        return last is None or (today - date.fromisoformat(last)).days >= (
+            _HOLDING_TRADES_REFRESH_DAYS
+        )
+    except (TypeError, ValueError):
+        return True
+
+
+async def _import_holding_trades(
+    session: AsyncSession,
+    connection: BankConnection,
+    provider: BankProvider,
+    credentials: dict,
+    holdings: list[HoldingData],
+    synced_assets: dict[str, Asset],
+    retry_unresolved: bool = False,
+) -> None:
+    """Fetch each holding's trades from the provider into its asset ledger.
+
+    For providers that serve trades on request (`get_holding_trades`), once
+    the owner turned trade import on for the connection; holdings that carry
+    their own trades go through `_sync_holding_trades` instead. A holding is
+    fetched only when its stored trades no longer add up to the quantity the
+    provider reports: before its first import, or after a purchase, a
+    redemption or its closure. A sync where no position moved therefore makes
+    no requests, except that every 30 days each open holding is fetched again,
+    since a sale and a buy-back of the same quantity leave the count where it
+    was. The refresh includes holdings whose trades didn't add up, and is
+    counted as done once the provider answers, even if some holdings'
+    requests failed: those wait for the next one. A refresh that doesn't add
+    up keeps the stored trades and reports nothing new. One whose trades still don't add up is not fetched again
+    until its quantity changes or the monthly refresh, unless the owner asks to retry
+    (``retry_unresolved``), since a provider can complete a history without
+    the position moving. Why each one failed is kept for the Performance tab
+    to show. Stored trades dated before the earliest fetched one are kept
+    with the fetched ones first, in case the provider only returns recent
+    history (a closed round trip the provider dropped stays); if those don't
+    add up, the fetched trades alone are tried. Only provider-sourced rows
+    are touched; trades the user entered stay.
+    """
+    source = connection.provider
+    settings = connection.settings or {}
+    unmatched: dict[str, str] = dict(settings.get(_HOLDING_TRADES) or {})
+    issues: dict[str, HoldingTradeIssueStatus] = dict(settings.get(_HOLDING_TRADE_ISSUES) or {})
+    holdings = [
+        holding
+        for holding in _ledger_candidates(holdings, synced_assets)
+        if holding.trades is None
+    ]
+    stored_rows: dict[uuid.UUID, list[AssetTransaction]] = {}
+    if holdings:
         await session.flush()
-        was_sold = asset.sell_date is not None
-        # Average price, realized gain and cost basis come from the ledger;
-        # the position stays what the provider reports.
-        await recompute_and_cache(session, asset, from_sync=True)
-        if holding.quantity is not None and not holding.is_withdrawn:
-            asset.units = holding.quantity
-        if sold is not None:
-            asset.sell_date, asset.sell_price = sold
-        if was_sold and asset.sell_date is None and not holding.is_withdrawn:
-            # Reopened by this sync: the value step above skipped it while it
-            # still read as sold, so record today's value now.
-            await _upsert_asset_value_for_today(session, asset, holding.current_value, app_today(), holding.unit_price)
+        stored_rows = await _source_trade_rows(
+            session, [synced_assets[holding.external_id] for holding in holdings], source
+        )
+    ledgers = {
+        holding.external_id: [
+            _trade_from_row(tx)
+            for tx in stored_rows[synced_assets[holding.external_id].id]
+            if tx.external_id
+        ]
+        for holding in holdings
+    }
+
+    def checked_at_this_count(holding: HoldingData) -> bool:
+        if retry_unresolved:
+            return False
+        count = unmatched.get(holding.external_id)
+        return count is not None and Decimal(count) == _trade_target(holding)
+
+    today = app_today()
+    refresh = _trade_refresh_due(settings, today)
+    adds_up = {
+        holding.external_id
+        for holding in holdings
+        if _reconciled_trades(holding, ledgers[holding.external_id]) is not None
+    }
+    targets = [
+        holding
+        for holding in holdings
+        if (holding.external_id not in adds_up and not checked_at_this_count(holding))
+        # A closed position's history no longer changes; refreshing it would
+        # cost a request a month for every old position the provider lists.
+        or (refresh and not holding.is_withdrawn)
+    ]
+    refreshed = settings.get(_HOLDING_TRADES_REFRESHED)
+    fetched: dict[str, list[HoldingTradeData]] = {}
+    if targets:
+        try:
+            fetched = await provider.get_holding_trades(credentials, targets)
+        except Exception:  # noqa: BLE001
+            logger.exception("Failed to fetch holding trades for %s", source)
+        else:
+            if refresh:
+                refreshed = today.isoformat()
+
+    for holding in targets:
+        trades = fetched.get(holding.external_id)
+        if trades is None:
+            continue  # its request failed; try again next sync
+        asset = synced_assets[holding.external_id]
+        # Stored trades fill in history the provider no longer returns, i.e.
+        # anything dated before the earliest trade it returned now; what it
+        # returns wins (it may have corrected a trade). Stored trades inside
+        # the returned window are left out, so a provider that re-issued the
+        # ids of history it still returns doesn't count those trades twice.
+        # Failing that, the returned trades alone are tried.
+        earliest = min((trade.date for trade in trades), default=None)
+        merged = {
+            trade.external_id: trade
+            for trade in ledgers[holding.external_id]
+            if earliest is not None and trade.date < earliest
+        }
+        merged.update((trade.external_id, trade) for trade in trades)
+        reconciled = _reconciled_trades(holding, list(merged.values())) or _reconciled_trades(
+            holding, trades
+        )
+        if reconciled is None:
+            logger.warning(
+                "Trades for asset %s do not add up to the reported position; "
+                "keeping its existing ledger",
+                asset.id,
+            )
+            if holding.external_id in adds_up:
+                continue  # a refresh; the stored trades still add up
+            unmatched[holding.external_id] = str(_trade_target(holding))
+            issues[holding.external_id] = "incomplete" if trades else "no_history"
+            continue
+        unmatched.pop(holding.external_id, None)
+        await _write_synced_ledger(
+            session, asset, holding, source, stored_rows[asset.id], reconciled
+        )
+
+    current = {holding.external_id for holding in holdings}
+    unmatched = {key: count for key, count in unmatched.items() if key in current}
+    issues = {key: status for key, status in issues.items() if key in unmatched}
+    if (
+        unmatched != settings.get(_HOLDING_TRADES)
+        or issues != (settings.get(_HOLDING_TRADE_ISSUES) or {})
+        or refreshed != settings.get(_HOLDING_TRADES_REFRESHED)
+    ):
+        connection.settings = {
+            **settings,
+            _HOLDING_TRADES: unmatched,
+            _HOLDING_TRADE_ISSUES: issues,
+            **({_HOLDING_TRADES_REFRESHED: refreshed} if refreshed else {}),
+        }
 
 
 def _provider_metadata(holding: HoldingData) -> Optional[dict]:
@@ -1333,8 +1808,9 @@ async def _upsert_asset_from_holding(
     Synced fields (name, currency, quantity, purchase_price, maturity,
     metadata) are always overwritten — the UI disables editing these on
     synced assets. Provider-reported withdrawal is handled by the caller
-    via `sell_date`, not here, so this function only ever sees ACTIVE
-    holdings and never flips `is_archived` on its own.
+    via `sell_date`, not here; it sees a withdrawn holding only when the
+    holding's trades show the position it closed, and its ledger then sets
+    `sell_date`. It never flips `is_archived` on its own.
     """
     if asset is None:
         asset = Asset(
@@ -1368,7 +1844,15 @@ async def _upsert_asset_from_holding(
     asset.currency = holding.currency
     asset.user_id = user_id
     # external_metadata is a snapshot blob: we want the latest every time.
+    # A sale date the sync set keeps its marker, so the ledger replay that
+    # may follow does not take it for one the user entered.
+    previous_marker = (asset.external_metadata or {}).get(_PROVIDER_SELL_DATE_METADATA_KEY)
     asset.external_metadata = _holding_metadata(holding)
+    if asset.sell_date is not None and previous_marker == asset.sell_date.isoformat():
+        asset.external_metadata = {
+            **(asset.external_metadata or {}),
+            _PROVIDER_SELL_DATE_METADATA_KEY: previous_marker,
+        }
     previous_connection_id = asset.connection_id
     asset.connection_id = connection_id
     # Only auto-unarchive when the holding moved to a different connection
@@ -1411,8 +1895,15 @@ async def _ensure_historical_seed(
 
     Called on every sync but a no-op once the seed exists. Skips if ANY
     AssetValue already exists on that date (even a manual one) — we don't
-    want to stomp a value the user may have entered themselves.
+    want to stomp a value the user may have entered themselves. A price the
+    column cannot hold is left out with a warning: one bad holding must not
+    fail the sync of the whole connection (issue #642).
     """
+    try:
+        seed_amount = bounded_asset_value(purchase_price, "purchase_price")
+    except MoneyOutOfRange as exc:
+        logger.warning("Not seeding a value for asset %s: %s", asset.id, exc)
+        return
     existing = await session.execute(
         select(AssetValue).where(
             AssetValue.asset_id == asset.id,
@@ -1424,7 +1915,8 @@ async def _ensure_historical_seed(
     session.add(
         AssetValue(
             asset_id=asset.id,
-            amount=purchase_price,
+            amount=seed_amount,
+            gross_amount=seed_amount,
             date=purchase_date,
             source="sync",
         )
@@ -1434,15 +1926,36 @@ async def _ensure_historical_seed(
 async def _upsert_asset_value_for_today(
     session: AsyncSession,
     asset: Asset,
-    amount,
+    amount: Decimal,
     today: date,
-    price=None,
-) -> None:
-    """One sync-sourced AssetValue per asset per day, with the provider's unit price when it sends one.
+    *,
+    gross_amount: Optional[Decimal] = None,
+    price: Optional[Decimal] = None,
+) -> bool:
+    """One sync-sourced AssetValue per asset per day, with its unit value.
 
-    Re-syncing the same day updates the amount in place; a later day
-    creates a new row so we build a daily valuation history over time.
+    Re-syncing the same day replaces the amount, gross and price in place;
+    a later day creates a new row so we build a daily valuation history
+    over time.
+    `price` records the unit value so performance can tell buying more
+    shares apart from the price going up.
+
+    A balance the column cannot hold (a weak-currency holding past 13 digits)
+    keeps the row it already had and logs, so one holding never fails the
+    sync of the whole connection (issue #642). Returns whether it stored the
+    snapshot: the caller has to know, because the metadata written earlier in
+    the same sync carries the payload's value date.
     """
+    try:
+        stored_amount = bounded_asset_value(amount)
+        stored_gross = (
+            bounded_asset_value(gross_amount, "gross_amount")
+            if gross_amount is not None
+            else None
+        )
+    except MoneyOutOfRange as exc:
+        logger.warning("Not storing today's synced value for asset %s: %s", asset.id, exc)
+        return False
     existing = await session.execute(
         select(AssetValue).where(
             AssetValue.asset_id == asset.id,
@@ -1452,18 +1965,91 @@ async def _upsert_asset_value_for_today(
     )
     row = existing.scalar_one_or_none()
     if row is not None:
-        row.amount = amount
+        row.amount = stored_amount
         row.price = price
+        # A same-day re-sync replaces the whole snapshot: a gross the
+        # provider no longer reports must not sit next to the new net.
+        row.gross_amount = stored_gross
     else:
         session.add(
             AssetValue(
                 asset_id=asset.id,
-                amount=amount,
+                amount=stored_amount,
+                gross_amount=stored_gross,
                 price=price,
                 date=today,
                 source="sync",
             )
         )
+    return True
+
+
+def _drop_provider_value_date(asset: Asset) -> None:
+    """Take the provider's value date back off an asset whose snapshot was refused.
+
+    `_upsert_asset_from_holding` already replaced the metadata blob, so by the
+    time the value is refused the marker describes a value that never got
+    stored. Left there it would put the new date over the old amount.
+    """
+    metadata = dict(asset.external_metadata or {})
+    if metadata.pop(PROVIDER_VALUE_DATE_METADATA_KEY, None) is None:
+        return
+    asset.external_metadata = metadata or None
+
+
+async def _store_todays_snapshot(
+    session: AsyncSession,
+    asset: Asset,
+    holding: HoldingData,
+    today: date,
+) -> None:
+    """Store today's synced value, or take the provider's date off the asset.
+
+    The date only makes sense next to the amount the payload brought; when
+    that amount is past the column and left out, it has to go with it.
+    """
+    stored = await _upsert_asset_value_for_today(
+        session,
+        asset,
+        holding.current_value,
+        today,
+        gross_amount=holding.gross_value,
+        price=_snapshot_unit_price(holding),
+    )
+    if not stored:
+        _drop_provider_value_date(asset)
+
+
+# Provider `type` values (Pluggy) and `asset_type` values (plugins) whose
+# quantity is a count of exchange-traded units.
+_EXCHANGE_TRADED_PROVIDER_TYPES = {"EQUITY", "ETF"}
+_EXCHANGE_TRADED_ASSET_TYPES = {"stock", "etf", "crypto"}
+
+
+def _is_exchange_traded(holding: HoldingData) -> bool:
+    """Whether the holding's quantity counts units traded on an exchange."""
+    if holding.ticker:
+        return True
+    if (holding.asset_type or "").casefold() in _EXCHANGE_TRADED_ASSET_TYPES:
+        return True
+    raw_type = (holding.metadata or {}).get("type") or ""
+    return str(raw_type).strip().upper() in _EXCHANGE_TRADED_PROVIDER_TYPES
+
+
+def _snapshot_unit_price(holding: HoldingData) -> Optional[Decimal]:
+    """Unit value consistent with the stored amount, so amount / price
+    recovers the share count. Derived from quantity rather than the
+    provider's quoted price, which can lag the reported balance.
+
+    A quantity of exactly 1 on a balance-style holding (a CDB, a fund
+    balance) is the balance reported as one unit, not a share count: a price
+    equal to the balance would make every deposit and redemption read as a
+    price move. Such rows store no price, so they carry no share count."""
+    if holding.quantity is None or holding.quantity <= 0 or holding.current_value <= 0:
+        return None
+    if holding.quantity == 1 and not _is_exchange_traded(holding):
+        return None
+    return holding.current_value / holding.quantity
 
 
 async def _match_pluggy_category(
@@ -5483,6 +6069,7 @@ async def sync_connection(
     workspace_id: uuid.UUID,
     requesting_user_id: uuid.UUID,
     trigger_provider_refresh: bool = False,
+    retry_trade_import: bool = False,
     provider: BankProvider | None = None,
 ) -> tuple[BankConnection, int, SyncOutcome]:
     """Sync a connection from its provider.
@@ -6561,7 +7148,15 @@ async def sync_connection(
         # don't fail the sync; a bank connector that doesn't expose
         # /investments shouldn't block the transaction sync that just succeeded.
         if holdings is not None:
-            await _sync_holdings(session, user_id, connection, credentials, holdings)
+            await _sync_holdings(
+                session,
+                user_id,
+                connection,
+                credentials,
+                holdings,
+                retry_unresolved_trades=retry_trade_import,
+                provider=provider,
+            )
 
         # Reap institution rows referenced by nothing. Id-carrying servers
         # never orphan a row (renames update in place), but a name-only
