@@ -127,6 +127,15 @@ export interface UserPreferences {
   currency_display?: string
   display_name?: string
   onboarding_completed?: boolean
+  /** Saved portfolio-performance selections, keyed by workspace id. */
+  performance_views?: Record<string, SavedPerformanceView[]>
+}
+
+export interface SavedPerformanceView {
+  id: string
+  name: string
+  wallet_ids: string[]
+  asset_ids: string[]
 }
 
 export interface Category {
@@ -1859,10 +1868,129 @@ export interface MarketSymbolQuote {
   quote_type: string | null
 }
 
+export type BenchmarkProvider = 'yahoo' | 'b3' | 'custom'
+
+export interface BenchmarkMatch {
+  symbol: string
+  name: string
+  exchange: string | null
+  provider: BenchmarkProvider
+}
+
+export interface CustomBenchmarkComponent {
+  provider: 'yahoo' | 'b3'
+  symbol: string
+  name: string
+  exchange: string | null
+  weight: number
+}
+
+export interface CustomBenchmark {
+  id: string
+  name: string
+  components: CustomBenchmarkComponent[]
+}
+
+export type CustomBenchmarkComponentInput = CustomBenchmarkComponent
+
+export interface CustomBenchmarkInput {
+  name: string
+  components: CustomBenchmarkComponentInput[]
+}
+
+export type PortfolioPerformancePeriod = '3m' | '6m' | 'ytd' | '1y' | '3y' | '5y' | 'max'
+
+/** Time-weighted (how the holdings did) or money-weighted (how your money did). */
+export type PerformanceMethod = 'twr' | 'mwr'
+
+/** Per-point values and money moved, aligned with `points`, for range IRRs. */
+/** Money put in and money taken out on one date, both positive. */
+export type MoneyFlow = [number, number]
+
+export interface MoneyWeightedSeries {
+  values: number[]
+  flows: MoneyFlow[]
+  benchmark_values: Record<string, number[]>
+  benchmark_flows: Record<string, MoneyFlow[]>
+}
+
+export interface PortfolioPerformancePoint {
+  date: string
+  portfolio: number
+  benchmark: number | null
+  // A benchmark is absent on dates before its own start_date.
+  benchmarks: Record<string, number>
+}
+
+export interface PortfolioRisk {
+  start_date: string
+  observations: number
+  annualized_return: number | null
+  annualized_volatility: number | null
+  max_drawdown: number | null
+  current_drawdown: number | null
+  sharpe: number | null
+  sortino: number | null
+  calmar: number | null
+}
+
+export interface BenchmarkPerformance {
+  key: string
+  symbol: string
+  provider: BenchmarkProvider
+  benchmark_return: number | null
+  excess_return: number | null
+  source_error?: 'unavailable' | 'rate_limited' | 'no_data' | 'no_fx_rate' | null
+  // First date this benchmark is compared from. Later than the response's
+  // start_date when the benchmark's history begins after the portfolio's.
+  start_date: string | null
+  risk?: PortfolioRisk | null
+}
+
+export interface HoldingTradeImport {
+  available: boolean
+  enabled: boolean
+  // Connected holdings whose provider trades couldn't be imported.
+  issues: HoldingTradeImportIssue[]
+}
+
+export interface HoldingTradeImportIssue {
+  connection_id: string
+  asset_id: string
+  name: string
+  ticker: string | null
+  // incomplete: the history doesn't add up to the share count reported now.
+  // no_history: the provider returned no trades at all.
+  status: 'incomplete' | 'no_history'
+}
+
+export interface PortfolioPerformance {
+  benchmark_symbol: string | null
+  benchmark_provider: string | null
+  method: PerformanceMethod
+  period: PortfolioPerformancePeriod
+  start_date: string
+  valuation_start_date?: string | null
+  end_date: string
+  portfolio_return: number | null
+  benchmark_return: number | null
+  excess_return: number | null
+  benchmarks: BenchmarkPerformance[]
+  points: PortfolioPerformancePoint[]
+  money_weighted?: MoneyWeightedSeries | null
+  risk?: PortfolioRisk | null
+}
+
 export interface AssetPriceRefreshResult {
   refreshed: number
   skipped: number
   rate_limited: number
+}
+
+// Cumulative net money put into the portfolio's assets, one point per day it changed.
+export interface PortfolioInvestedPoint {
+  date: string
+  amount: number
 }
 
 export interface AssetGroup {

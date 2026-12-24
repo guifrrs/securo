@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { getAssetProfit } from '@/lib/asset-profit'
+import { getAssetProfit, getReturnOnCostByCurrency } from '@/lib/asset-profit'
 
 const baseAsset = {
+  average_price: null,
   gain_loss: null,
   purchase_price: null,
   realized_gain: null,
@@ -34,6 +35,34 @@ describe('getAssetProfit', () => {
         value_count: 1,
       }),
     ).toEqual({ amount: -50, percentage: -5 })
+  })
+
+  it('adds realized and unrealized gains against the full cost of a partially sold holding', () => {
+    expect(
+      getAssetProfit({
+        ...baseAsset,
+        gain_loss: 100,
+        purchase_price: 2000,
+        realized_gain: 100,
+        sold_cost: 2000,
+        total_invested: 2000,
+        value_count: 1,
+      }),
+    ).toEqual({ amount: 200, percentage: 5 })
+  })
+
+  it('keeps a quote-derived ledger gain without valuation history', () => {
+    expect(
+      getAssetProfit({
+        ...baseAsset,
+        average_price: 100,
+        gain_loss: 300,
+        purchase_price: 600,
+        realized_gain: 80,
+        sold_cost: 400,
+        total_invested: 600,
+      }),
+    ).toEqual({ amount: 380, percentage: 38 })
   })
 
   it('hides fallback zero profit until a manual valuation exists', () => {
@@ -76,5 +105,31 @@ describe('getAssetProfit', () => {
         sold_cost: 1000,
       }),
     ).toEqual({ amount: 250, percentage: 25 })
+  })
+})
+
+describe('getReturnOnCostByCurrency', () => {
+  it('weighs each holding by its cost, one figure per currency', () => {
+    expect(
+      getReturnOnCostByCurrency([
+        // Bought at 10, worth 30: +200% on cost, whatever the period shows.
+        { ...baseAsset, currency: 'EUR', total_invested: 10, gain_loss: 20, value_count: 1 },
+        { ...baseAsset, currency: 'EUR', total_invested: 90, gain_loss: -10, value_count: 1 },
+        { ...baseAsset, currency: 'BRL', total_invested: 200, gain_loss: 50, value_count: 1 },
+      ]),
+    ).toEqual([
+      { currency: 'BRL', percentage: 25 },
+      { currency: 'EUR', percentage: 10 },
+    ])
+  })
+
+  it('counts a sold holding over its sold cost and skips one without a cost', () => {
+    expect(
+      getReturnOnCostByCurrency([
+        { ...baseAsset, currency: 'USD', is_sold: true, realized_gain: 30, sold_cost: 100 },
+        { ...baseAsset, currency: 'USD', gain_loss: 5, value_count: 1 },
+      ]),
+    ).toEqual([{ currency: 'USD', percentage: 30 }])
+    expect(getReturnOnCostByCurrency([{ ...baseAsset, currency: 'USD' }])).toEqual([])
   })
 })

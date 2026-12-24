@@ -39,6 +39,7 @@ Each file here records one decision about how Securo is built: what we chose, wh
 | [0022](0022-provider-reserved-balances.md) | Provider reserved balances are shown, never summed into a total |
 | [0023](0023-new-bank-providers-are-plugins.md) | New bank sync providers are plugins; the core keeps the pipeline |
 | [0024](0024-client-ip-behind-trusted-proxies.md) | The client IP is read through trusted proxies only |
+| [0025](0025-performance-benchmark-sources.md) | Performance benchmarks come from Yahoo Finance, the Central Bank of Brazil and Ipeadata |
 | [0026](0026-plugin-icons-outside-the-catalog.md) | Installed plugins show their catalog icon, read from the catalog only while one is on screen |
 | [0027](0027-amount-in-account-currency.md) | A row's value in its account's currency has its own column |
 | [0028](0028-plugin-reports.md) | Plugins add reports: a query Securo runs, or their own code in the runner, drawn by Securo |
@@ -64,3 +65,4 @@ Each file here records one decision about how Securo is built: what we chose, wh
 | [0083](0083-card-credits-by-the-banks-word.md) | A card credit is a refund or a payment by the bank's word first |
 | [0085](0085-card-bill-settlement.md) | A card bill is settled by the payments made after it closes |
 | [0086](0086-the-category-decides-what-a-credit-means.md) | The category decides whether a credit is income or money back |
+| [0065](0065-portfolio-risk-metrics.md) | Portfolio risk metrics come from the same flow-adjusted returns as the Performance chart |

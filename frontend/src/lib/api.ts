@@ -103,6 +103,13 @@ import type {
   AssetValue,
   MarketSymbolMatch,
   MarketSymbolQuote,
+  BenchmarkMatch,
+  CustomBenchmark,
+  CustomBenchmarkInput,
+  HoldingTradeImport,
+  PerformanceMethod,
+  PortfolioPerformance,
+  PortfolioPerformancePeriod,
   Attachment,
   Goal,
   GoalSummary,
@@ -140,6 +147,7 @@ import type {
   DocumentExtraction,
   DocumentKind,
   DocumentReceiptTransaction,
+  PortfolioInvestedPoint,
 } from '@/types'
 
 const api = axios.create({
@@ -570,8 +578,23 @@ export const connections = {
     const { data } = await api.post(`/connections/${connectionId}/oauth/reauth-url`, undefined, readOnly)
     return data.url
   },
-  sync: async (id: string): Promise<SyncResult> => {
-    const { data } = await api.post(`/connections/${id}/sync`)
+  // retryTradeImport asks the provider again for holdings whose trade
+  // history didn't add up last time, even if no position moved.
+  // workspaceId pins the request to the workspace it was started in, so a
+  // batch that outlives a workspace switch keeps syncing the same one.
+  sync: async (
+    id: string,
+    options?: { retryTradeImport?: boolean; workspaceId?: string | null },
+  ): Promise<SyncResult> => {
+    const config = {
+      ...workspaceHeader(options?.workspaceId),
+      ...(options?.retryTradeImport ? { params: { retry_trade_import: true } } : {}),
+    }
+    const { data } = await api.post(
+      `/connections/${id}/sync`,
+      undefined,
+      Object.keys(config).length ? config : undefined,
+    )
     return data
   },
   // One-time backfill: pairs the transfer rows the active rules are sure
@@ -1740,10 +1763,25 @@ export const dashboard = {
   },
 }
 
+function normalizeCustomBenchmark(benchmark: CustomBenchmark): CustomBenchmark {
+  return {
+    ...benchmark,
+    components: benchmark.components.map((component) => ({
+      ...component,
+      weight: Number(component.weight),
+    })),
+  }
+}
+
 // Assets
 export const assets = {
-  list: async (includeArchived = false): Promise<Asset[]> => {
-    const { data } = await api.get('/assets', { params: { include_archived: includeArchived } })
+  // workspaceId pins the read to one workspace, for a caller whose cache
+  // belongs to it while another tab may have switched the shared default.
+  list: async (includeArchived = false, workspaceId?: string | null): Promise<Asset[]> => {
+    const { data } = await api.get('/assets', {
+      params: { include_archived: includeArchived },
+      ...workspaceHeader(workspaceId),
+    })
     return data
   },
   get: async (id: string): Promise<Asset> => {
@@ -1784,6 +1822,81 @@ export const assets = {
     total: number
   }> => {
     const { data } = await api.get('/assets/portfolio-trend')
+    return data
+  },
+  portfolioInvested: async (assetGroupIds?: string[] | null): Promise<PortfolioInvestedPoint[]> => {
+    const hasGroups = assetGroupIds != null && assetGroupIds.length > 0
+    const { data } = await api.get('/assets/portfolio-invested', {
+      params: hasGroups ? { asset_group_ids: assetGroupIds } : {},
+      paramsSerializer: { indexes: null as null },
+    })
+    return data
+  },
+  benchmarkSearch: async (q: string, limit = 15): Promise<BenchmarkMatch[]> => {
+    const { data } = await api.get('/assets/benchmarks/search', { params: { q, limit } })
+    return data
+  },
+  listCustomBenchmarks: async (workspaceId?: string | null): Promise<CustomBenchmark[]> => {
+    const { data } = await api.get<CustomBenchmark[]>('/assets/benchmarks/custom', workspaceHeader(workspaceId))
+    return data.map(normalizeCustomBenchmark)
+  },
+  createCustomBenchmark: async (
+    payload: CustomBenchmarkInput,
+    workspaceId?: string | null,
+  ): Promise<CustomBenchmark> => {
+    const { data } = await api.post<CustomBenchmark>('/assets/benchmarks/custom', payload, workspaceHeader(workspaceId))
+    return normalizeCustomBenchmark(data)
+  },
+  updateCustomBenchmark: async (
+    id: string,
+    payload: CustomBenchmarkInput,
+    workspaceId?: string | null,
+  ): Promise<CustomBenchmark> => {
+    const { data } = await api.patch<CustomBenchmark>(
+      `/assets/benchmarks/custom/${id}`,
+      payload,
+      workspaceHeader(workspaceId),
+    )
+    return normalizeCustomBenchmark(data)
+  },
+  deleteCustomBenchmark: async (id: string, workspaceId?: string | null): Promise<void> => {
+    await api.delete(`/assets/benchmarks/custom/${id}`, workspaceHeader(workspaceId))
+  },
+  performance: async (
+    benchmarks: BenchmarkMatch[],
+    period: PortfolioPerformancePeriod,
+    assetGroupIds?: string[] | null,
+    selectedAssetGroupIds?: string[],
+    assetIds?: string[],
+    workspaceId?: string | null,
+    method: PerformanceMethod = 'twr',
+  ): Promise<PortfolioPerformance> => {
+    const hasGroups = assetGroupIds != null && assetGroupIds.length > 0
+    const { data } = await api.get('/assets/performance', {
+      ...workspaceHeader(workspaceId),
+      params: {
+        ...(benchmarks.length
+          ? {
+              provider: benchmarks.map((item) => item.provider),
+              benchmark: benchmarks.map((item) => item.symbol),
+            }
+          : {}),
+        period,
+        method,
+        ...(hasGroups ? { asset_group_ids: assetGroupIds } : {}),
+        ...(selectedAssetGroupIds?.length ? { selected_asset_group_ids: selectedAssetGroupIds } : {}),
+        ...(assetIds?.length ? { asset_ids: assetIds } : {}),
+      },
+      paramsSerializer: { indexes: null as null },
+    })
+    return data
+  },
+  tradeImport: async (workspaceId?: string | null): Promise<HoldingTradeImport> => {
+    const { data } = await api.get('/assets/performance/trade-import', workspaceHeader(workspaceId))
+    return data
+  },
+  enableTradeImport: async (workspaceId?: string | null): Promise<HoldingTradeImport> => {
+    const { data } = await api.post('/assets/performance/trade-import', undefined, workspaceHeader(workspaceId))
     return data
   },
   marketSearch: async (q: string, limit = 15, currency?: string): Promise<MarketSymbolMatch[]> => {
@@ -1905,8 +2018,8 @@ export const assets = {
 
 // Asset Groups ("wallets")
 export const assetGroups = {
-  list: async (): Promise<AssetGroup[]> => {
-    const { data } = await api.get('/asset-groups')
+  list: async (workspaceId?: string | null): Promise<AssetGroup[]> => {
+    const { data } = await api.get('/asset-groups', workspaceHeader(workspaceId))
     return data
   },
   create: async (group: Partial<AssetGroup> & { name: string }): Promise<AssetGroup> => {
@@ -2510,7 +2623,13 @@ export const search = {
 
 // App-level feature flags (whether optional modules like agents are mounted)
 export interface AppInfo {
-  features: { agents: boolean; tesouro_direto?: boolean; plugins?: boolean; document_ai?: boolean }
+  features: {
+    agents: boolean
+    tesouro_direto?: boolean
+    performance_benchmarks?: boolean
+    plugins?: boolean
+    document_ai?: boolean
+  }
 }
 
 export const info = {

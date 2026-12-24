@@ -88,6 +88,20 @@ BODY_OVERRIDES: dict[tuple[str, str], Callable[[dict], Any]] = {
         "name": "Second LLM", "kind": "ollama", "base_url": "http://ollama:11434",
     },
     ("PUT", "/api/agents/{agent_id}/tools"): lambda w: [],
+    ("POST", "/api/assets/benchmarks/custom"): lambda w: {
+        "name": "Contract Blend",
+        "components": [
+            {"provider": "yahoo", "symbol": "SPY", "name": "SPDR S&P 500", "weight": "60.00"},
+            {"provider": "yahoo", "symbol": "AGG", "name": "iShares Core Agg", "weight": "40.00"},
+        ],
+    },
+    ("PATCH", "/api/assets/benchmarks/custom/{benchmark_id}"): lambda w: {
+        "name": "Updated Blend",
+        "components": [
+            {"provider": "yahoo", "symbol": "SPY", "name": "SPDR S&P 500", "weight": "70.00"},
+            {"provider": "yahoo", "symbol": "AGG", "name": "iShares Core Agg", "weight": "30.00"},
+        ],
+    },
     ("POST", "/api/invoices"): lambda w: {
         "payee_id": w["payee_id"], "currency": "USD", "lines": _INVOICE_LINES,
     },

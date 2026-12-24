@@ -30,6 +30,7 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 - **Lote 7** (2026-12-24): correções e cartão. Entraram as notas preservadas ao reaplicar regras (#2654), o tipo de crédito do cartão dito pelo banco (#2395), a fatura paga, parcial ou em aberto (#2398) e o que ela destrava na página e no widget do cartão (#2528, #2534, #2537, #2558, #2582), o override de fatura contado uma vez (#2261), o crédito de ciclos anteriores abatido da fatura (#2588, #2604), as transações ignoradas fora do gráfico do ciclo (#2669), as porcentagens escondidas no modo privacidade (#2358, #2368, #2571), os gastos em barras no dashboard (#2405, trazido porque o #2571 depende dele) e o `soupsieve` 4 (#2495, com o Python 3.11.5 do #2641). As colunas são as migrations `fork_005` e `fork_006`. Ficaram de fora o cartão da cobrança nos plugins (#2034), as somas de RLS e o `docs/DESIGN.md`, que a fork não tem.
 - **Lote 8** (2026-12-24): recorrentes. Entraram o vencimento por dia útil com feriados, tolerância e palavras-chave (#1242, #2365, #2522), duplicar (#2374), as frequências a cada 4 semanas, 2 e 3 anos (#2624), o nome igual com outra caixa ou espaço (#2615), a recusa de data final antes da inicial (#2469), a conta certa de um recorrente em conta fechada (#2393), a pontuação de valores em volta da média (#2465) e o status visível no celular (#2568). No fork, `balance_projection` usa as mesmas regras de dia, o aviso de recorrente atrasado olha a data efetiva e a meta por salário conhece as frequências novas. As colunas são a migration `fork_007`. O #2343 espera os recorrentes detectados (#2331).
 - **Lote 9** (2026-12-24): a categoria decide se um crédito é receita ou dinheiro de volta (ADR 0086). As migrações 169 e 170 do upstream viraram `fork_008` e `fork_009`. O calendário segue a regra pela projeção da fork (`balance_projection.py`). Ficaram de fora as partes de reembolsos vinculados e de RLS. O gasto do dia do plano diário continua contando só débitos.
+- **Lote 10** (2026-12-24): aba Performance dos ativos, com retorno ponderado por tempo e por dinheiro, risco, índices e índices compostos. Também a linha de valor investido, o seletor de período, o retorno total e a ordenação das tabelas. O gráfico mantém a seleção de série da fork, e a linha de investido some com uma série isolada. As migrações 134, 135, 144 e 157 viraram `fork_010` a `fork_013`. O recharts subiu para 3.11.3. Ficaram de fora a ferramenta do MCP (#2438), as oito casas decimais (#2028) e a reordenação manual (#1941).
 
 ## Features
 
@@ -37,24 +38,24 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 
 | Feature | O que faz | PR | Commit | Dificuldade | Status |
 |---|---|---|---|---|---|
-| Aba de performance | Nova aba com a rentabilidade da carteira contra benchmarks (CDI, Ibovespa...); base das outras features de performance | [#1096](https://github.com/securo-finance/securo/pull/1096) | `422041ee` | 🟡 Leve | ⬜ |
+| Aba de performance | Nova aba com a rentabilidade da carteira contra benchmarks (CDI, Ibovespa...); base das outras features de performance | [#1096](https://github.com/securo-finance/securo/pull/1096) | `422041ee` | 🟡 Leve | ✅ lote 10 |
 | Reordenar carteiras | Arrastar para reordenar as carteiras na página de Ativos | [#1938](https://github.com/securo-finance/securo/pull/1938) | `8e247ca3` | 🟡 Leve | ⬜ |
 | "Mostrar arquivados" condicional | Esconde o toggle quando nenhuma carteira visível tem ativo arquivado (conflito é quase todo em teste podado) | [#2000](https://github.com/securo-finance/securo/pull/2000) | `9991914c` | 🟠 Médio | ⬜ |
 | Reordenar ativos | Arrastar para reordenar os ativos dentro de uma carteira | [#1941](https://github.com/securo-finance/securo/pull/1941) | `4833c42b` | 🟠 Médio | ⬜ |
-| Valor líquido investido no gráfico | Linha do aportado menos resgatado no gráfico da carteira | [#2014](https://github.com/securo-finance/securo/pull/2014) | `ce81278d` | 🟠 Médio | ⬜ |
-| Seletor de período | Escolhe 1M, 6M, 1A... no gráfico de valor da carteira | [#2023](https://github.com/securo-finance/securo/pull/2023) | `a105205c` | 🟡 Leve | ⬜ |
-| Retorno ponderado por dinheiro | Alterna TWR/MWR, o retorno que considera aportes e resgates | [#1264](https://github.com/securo-finance/securo/pull/1264) | `efe75282` | 🔴 Pesado | ⬜ |
-| Métricas de risco | Volatilidade, drawdown e Sharpe na aba de performance | [#2122](https://github.com/securo-finance/securo/pull/2122) | `8fa1e87f` | 🟠 Médio | ⬜ |
-| Benchmarks misturados | Benchmark próprio com pesos, ex.: 60% CDI e 40% IBOV | [#2025](https://github.com/securo-finance/securo/pull/2025) | `7bca8552` | 🔴 Pesado | ⬜ |
-| Dicas nas colunas de risco | Explica cada coluna de risco; depende de #2122 | [#2394](https://github.com/securo-finance/securo/pull/2394) | `1cf98c19` | 🟡 Leve | ⬜ |
+| Valor líquido investido no gráfico | Linha do aportado menos resgatado no gráfico da carteira | [#2014](https://github.com/securo-finance/securo/pull/2014) | `ce81278d` | 🟠 Médio | ✅ lote 10 |
+| Seletor de período | Escolhe 1M, 6M, 1A... no gráfico de valor da carteira | [#2023](https://github.com/securo-finance/securo/pull/2023) | `a105205c` | 🟡 Leve | ✅ lote 10 |
+| Retorno ponderado por dinheiro | Alterna TWR/MWR, o retorno que considera aportes e resgates | [#1264](https://github.com/securo-finance/securo/pull/1264) | `efe75282` | 🔴 Pesado | ✅ lote 10 |
+| Métricas de risco | Volatilidade, drawdown e Sharpe na aba de performance | [#2122](https://github.com/securo-finance/securo/pull/2122) | `8fa1e87f` | 🟠 Médio | ✅ lote 10 |
+| Benchmarks misturados | Benchmark próprio com pesos, ex.: 60% CDI e 40% IBOV | [#2025](https://github.com/securo-finance/securo/pull/2025) | `7bca8552` | 🔴 Pesado | ✅ lote 10 |
+| Dicas nas colunas de risco | Explica cada coluna de risco; depende de #2122 | [#2394](https://github.com/securo-finance/securo/pull/2394) | `1cf98c19` | 🟡 Leve | ✅ lote 10 |
 | Preço de mercado para B3 da Pluggy | Ações, FIIs e ETFs sincronizados ganham ticker e cotação | [#1732](https://github.com/securo-finance/securo/pull/1732) | `d66c0ad8` | 🟠 Médio | ⬜ |
-| Nome primeiro em fundos | Mostra o nome antes do ticker em fundos e códigos opacos | [#2422](https://github.com/securo-finance/securo/pull/2422) | `008eeee3` | 🟡 Leve | ⬜ |
-| Retorno total por ativo | Mostra o retorno total de cada ativo | [#2216](https://github.com/securo-finance/securo/pull/2216) | `6e83cc09` | 🟡 Leve | ⬜ |
+| Nome primeiro em fundos | Mostra o nome antes do ticker em fundos e códigos opacos | [#2422](https://github.com/securo-finance/securo/pull/2422) | `008eeee3` | 🟡 Leve | ✅ lote 10 |
+| Retorno total por ativo | Mostra o retorno total de cada ativo | [#2216](https://github.com/securo-finance/securo/pull/2216) | `6e83cc09` | 🟡 Leve | ✅ lote 10 |
 | Preencher histórico pelo mercado | Completa os valores de antes do cadastro do ativo | [#2385](https://github.com/securo-finance/securo/pull/2385) | `4dd6ef8e` | 🔴 Pesado | ⬜ |
-| Ordenar tabela de ativos | Ordena clicando no cabeçalho | [#2421](https://github.com/securo-finance/securo/pull/2421) | `f247ceb5` | 🟡 Leve | ⬜ |
-| Período com dois dedos | Seleciona o período da performance no toque; depende de #1096 | [#2576](https://github.com/securo-finance/securo/pull/2576) | `90c12dac` | 🟡 Leve | ⬜ |
-| Retorno sobre o custo | Na aba de performance; depende de #1096 | [#2611](https://github.com/securo-finance/securo/pull/2611) | `ed97f6f2` | 🟠 Médio | ⬜ |
-| Período Tudo na performance | Depende de #1096 | [#2612](https://github.com/securo-finance/securo/pull/2612) | `597a08ca` | 🔴 Pesado | ⬜ |
+| Ordenar tabela de ativos | Ordena clicando no cabeçalho | [#2421](https://github.com/securo-finance/securo/pull/2421) | `f247ceb5` | 🟡 Leve | ✅ lote 10 |
+| Período com dois dedos | Seleciona o período da performance no toque; depende de #1096 | [#2576](https://github.com/securo-finance/securo/pull/2576) | `90c12dac` | 🟡 Leve | ✅ lote 10 |
+| Retorno sobre o custo | Na aba de performance; depende de #1096 | [#2611](https://github.com/securo-finance/securo/pull/2611) | `ed97f6f2` | 🟠 Médio | ✅ lote 10 |
+| Período Tudo na performance | Depende de #1096 | [#2612](https://github.com/securo-finance/securo/pull/2612) | `597a08ca` | 🔴 Pesado | ✅ lote 10 |
 | Preservar o nome do ativo | O sync não troca o nome que a pessoa deu | [#2454](https://github.com/securo-finance/securo/pull/2454) | `1ff9483e` | 🔴 Pesado | ⬜ |
 | Proventos nos ativos | Registra dividendos e JCP e liga aos créditos que os pagaram | [#2532](https://github.com/securo-finance/securo/pull/2532) | `e36d3517` | 🔴 Pesado | ⬜ |
 | Retorno ajustado por fluxo | Retorno de cada ativo descontando aportes e resgates | [#2449](https://github.com/securo-finance/securo/pull/2449) | `b46116c8` | 🔴 Pesado | ⬜ |
@@ -186,19 +187,19 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | refuse a valuation method the product does not use | assets | [#1942](https://github.com/securo-finance/securo/pull/1942) | `f46ee68b` | 🟢 Limpo | ✅ lote 1 |
 | lock wallets in id order when reordering them | assets | [#1944](https://github.com/securo-finance/securo/pull/1944) | `be4e9aca` | 🟡 Leve | ⏭️ depende de #1938 (reordenar carteiras) |
 | share batch closes across workspaces in the scheduled price refresh | assets | [#1939](https://github.com/securo-finance/securo/pull/1939) | `ed5d017e` | 🟠 Médio | ✅ lote 4 |
-| refuse an asset value the column cannot hold | assets | [#1952](https://github.com/securo-finance/securo/pull/1952) | `f59a2e54` | 🟠 Médio | ⏭️ depende de #1096 (valor bruto e preço por snapshot no sync) |
+| refuse an asset value the column cannot hold | assets | [#1952](https://github.com/securo-finance/securo/pull/1952) | `f59a2e54` | 🟠 Médio | ✅ lote 10 |
 | value the Assets screen at today and leave out future-dated valuations | assets | [#1957](https://github.com/securo-finance/securo/pull/1957) | `91811c49` | 🟢 Limpo | ✅ lote 1 |
 | perf: read each currency's FX series once for the portfolio trend | assets | [#1961](https://github.com/securo-finance/securo/pull/1961) | `b535a821` | 🟢 Limpo | ✅ lote 1 |
 | fall back to showing archive toggle when archived-count request fails | assets | [#2004](https://github.com/securo-finance/securo/pull/2004) | `7ee7289a` | 🟡 Leve | ⏭️ depende de #2000 ("mostrar arquivados" condicional) |
-| performance tab follow-ups from #1096 | assets | [#2057](https://github.com/securo-finance/securo/pull/2057) | `445d10af` | 🟠 Médio | ⬜ |
-| give the performance chart distinct Y labels on small returns | assets | [#2082](https://github.com/securo-finance/securo/pull/2082) | `7d605ebd` | 🟠 Médio | ⬜ |
-| hold valuations of a billion and refuse larger ones with a 422 | assets | [#1989](https://github.com/securo-finance/securo/pull/1989) | `12812c58` | 🟠 Médio | ⏭️ migration 144 em cima das do operator; depende de #1952 |
+| performance tab follow-ups from #1096 | assets | [#2057](https://github.com/securo-finance/securo/pull/2057) | `445d10af` | 🟠 Médio | ✅ lote 10 |
+| give the performance chart distinct Y labels on small returns | assets | [#2082](https://github.com/securo-finance/securo/pull/2082) | `7d605ebd` | 🟠 Médio | ✅ lote 10 |
+| hold valuations of a billion and refuse larger ones with a 422 | assets | [#1989](https://github.com/securo-finance/securo/pull/1989) | `12812c58` | 🟠 Médio | ✅ lote 10 |
 | preserve eight-decimal share quantities | assets | [#2028](https://github.com/securo-finance/securo/pull/2028) | `4ce46f83` | 🟠 Médio | ⬜ |
-| only say valuations limit the risk window when they do, and drop the sign on volatility | assets | [#2160](https://github.com/securo-finance/securo/pull/2160) | `0f7a2c6e` | 🟠 Médio | ⬜ |
+| only say valuations limit the risk window when they do, and drop the sign on volatility | assets | [#2160](https://github.com/securo-finance/securo/pull/2160) | `0f7a2c6e` | 🟠 Médio | ✅ lote 10 |
 | write quantities as plain decimals in the account language | assets | [#2161](https://github.com/securo-finance/securo/pull/2161) | `781e1cb8` | 🟡 Leve | ✅ lote 1 |
-| annualize the risk return only over a year of elapsed time | assets | [#2149](https://github.com/securo-finance/securo/pull/2149) | `2bf0db06` | 🟠 Médio | ⬜ |
-| import trades missed for closed and offsetting positions | assets | [#2105](https://github.com/securo-finance/securo/pull/2105) | `43baa0f1` | 🟡 Leve | ⏭️ depende de #1096 (aba de performance) |
-| align portfolio and benchmark risk observations | assets | [#2215](https://github.com/securo-finance/securo/pull/2215) | `a4e0240b` | 🟠 Médio | ⬜ |
+| annualize the risk return only over a year of elapsed time | assets | [#2149](https://github.com/securo-finance/securo/pull/2149) | `2bf0db06` | 🟠 Médio | ✅ lote 10 |
+| import trades missed for closed and offsetting positions | assets | [#2105](https://github.com/securo-finance/securo/pull/2105) | `43baa0f1` | 🟡 Leve | ✅ lote 10 |
+| align portfolio and benchmark risk observations | assets | [#2215](https://github.com/securo-finance/securo/pull/2215) | `a4e0240b` | 🟠 Médio | ✅ lote 10 |
 | name the ceiling of a too-large value and show billions on the value charts | assets | [#2086](https://github.com/securo-finance/securo/pull/2086) | `6b81f321` | 🟡 Leve | ✅ lote 1 |
 | buy by ticker into the hand-kept holding when a synced twin exists | assets | [#2252](https://github.com/securo-finance/securo/pull/2252) | `53405e37` | 🟢 Limpo | ✅ lote 1 |
 | keep a buy by ticker out of archived holdings | assets | [#2255](https://github.com/securo-finance/securo/pull/2255) | `ad4a3401` | 🟡 Leve | ✅ lote 1 |
@@ -214,25 +215,25 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | keep an opened holding's detail inside the card on a phone | assets | [#2314](https://github.com/securo-finance/securo/pull/2314) | `1eecb899` | 🟡 Leve | ⬜ |
 | keep growth rules accruing past a future valuation | assets | [#2319](https://github.com/securo-finance/securo/pull/2319) | `91181c70` | 🟡 Leve | ⬜ |
 | leave future valuations out of the wallet rollup | assets | [#2299](https://github.com/securo-finance/securo/pull/2299) | `49fd6351` | 🟢 Limpo | ⬜ |
-| let a holding reported gone without a sale leave at its value | performance | [#2305](https://github.com/securo-finance/securo/pull/2305) | `af52cb54` | 🟠 Médio | ⬜ |
+| let a holding reported gone without a sale leave at its value | performance | [#2305](https://github.com/securo-finance/securo/pull/2305) | `af52cb54` | 🟠 Médio | ✅ lote 10 |
 | keep the history of a holding the sync archives | assets | [#2376](https://github.com/securo-finance/securo/pull/2376) | `8b6d39c5` | 🟡 Leve | ⬜ |
 | scale TASE prices quoted in agorot to shekels | market-price | [#2321](https://github.com/securo-finance/securo/pull/2321) | `0492fd4b` | 🟡 Leve | ⬜ |
-| track the chart drag state in a ref | assets | [#2431](https://github.com/securo-finance/securo/pull/2431) | `d2172a26` | 🟡 Leve | ⬜ |
-| disclose the observed performance window | assets | [#2437](https://github.com/securo-finance/securo/pull/2437) | `3e60c238` | 🟠 Médio | ⬜ |
+| track the chart drag state in a ref | assets | [#2431](https://github.com/securo-finance/securo/pull/2431) | `d2172a26` | 🟡 Leve | ✅ lote 10 |
+| disclose the observed performance window | assets | [#2437](https://github.com/securo-finance/securo/pull/2437) | `3e60c238` | 🟠 Médio | ✅ lote 10 |
 | trust a source's closes only back to the trades that agree with them | assets | [#2513](https://github.com/securo-finance/securo/pull/2513) | `1f32b9b6` | 🟠 Médio | ⬜ |
-| carry a synced buy to the snapshot that shows it in the time-weighted chain | assets | [#2530](https://github.com/securo-finance/securo/pull/2530) | `9d63a9e6` | 🟡 Leve | ⬜ |
-| keep every valuation day before a holding's first value | assets | [#2527](https://github.com/securo-finance/securo/pull/2527) | `3d88e54c` | 🟡 Leve | ⬜ |
+| carry a synced buy to the snapshot that shows it in the time-weighted chain | assets | [#2530](https://github.com/securo-finance/securo/pull/2530) | `9d63a9e6` | 🟡 Leve | ✅ lote 10 |
+| keep every valuation day before a holding's first value | assets | [#2527](https://github.com/securo-finance/securo/pull/2527) | `3d88e54c` | 🟡 Leve | ✅ lote 10 |
 | let trades of a holding whose connection is gone be edited and deleted | assets | [#2490](https://github.com/securo-finance/securo/pull/2490) | `f97e9e53` | 🟡 Leve | ⬜ |
 | stop offering a market history fill the trades already refused | assets | [#2536](https://github.com/securo-finance/securo/pull/2536) | `8c5243c0` | 🟡 Leve | ⬜ |
 | step the portfolio value chart between trend points | assets | [#2572](https://github.com/securo-finance/securo/pull/2572) | `e6d592fc` | 🟡 Leve | ⬜ |
 | refuse a list position outside 0..2^31-1 | assets | [#2573](https://github.com/securo-finance/securo/pull/2573) | `dcaa9057` | 🟠 Médio | ⬜ |
-| keep the performance chart still while a finger moves the period | assets | [#2577](https://github.com/securo-finance/securo/pull/2577) | `8e16df0a` | 🟠 Médio | ⬜ |
+| keep the performance chart still while a finger moves the period | assets | [#2577](https://github.com/securo-finance/securo/pull/2577) | `8e16df0a` | 🟠 Médio | ✅ lote 10 |
 | read the asset form numbers in the display format | assets | [#2602](https://github.com/securo-finance/securo/pull/2602) | `76d1560c` | 🔴 Pesado | ⬜ |
 | read buy and sell numbers in the display format | assets | [#2605](https://github.com/securo-finance/securo/pull/2605) | `a7cb60ca` | 🟡 Leve | ⬜ |
 | drop a market quote that lands after the dialog was reset | assets | [#2607](https://github.com/securo-finance/securo/pull/2607) | `3cdc013b` | 🟡 Leve | ⬜ |
-| explain the return methods in plain words in Performance | assets | [#2614](https://github.com/securo-finance/securo/pull/2614) | `cd814d77` | 🟠 Médio | ⬜ |
-| write holding percentages in the display number format | assets | [#2617](https://github.com/securo-finance/securo/pull/2617) | `3c50ac8a` | 🟠 Médio | ⬜ |
-| fit the Performance period and method buttons on a narrow phone | assets | [#2621](https://github.com/securo-finance/securo/pull/2621) | `140443b8` | 🟠 Médio | ⬜ |
+| explain the return methods in plain words in Performance | assets | [#2614](https://github.com/securo-finance/securo/pull/2614) | `cd814d77` | 🟠 Médio | ✅ lote 10 |
+| write holding percentages in the display number format | assets | [#2617](https://github.com/securo-finance/securo/pull/2617) | `3c50ac8a` | 🟠 Médio | ✅ lote 10 |
+| fit the Performance period and method buttons on a narrow phone | assets | [#2621](https://github.com/securo-finance/securo/pull/2621) | `140443b8` | 🟠 Médio | ✅ lote 10 |
 | address the Income tab's review suggestions | assets | [#2673](https://github.com/securo-finance/securo/pull/2673) | `85081364` | 🔴 Pesado | ⬜ |
 
 ### Transações, contas e cartão
