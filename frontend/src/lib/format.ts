@@ -407,6 +407,55 @@ export function parseAmountInput(value: string, locale = 'en-US'): number | null
   return Number.isFinite(parsed) ? sign * parsed : null
 }
 
+/** "1.234" or "1,234", signed or not: a decimal under one format and a
+ *  group under the other. */
+const AMBIGUOUS_MARK = /^-?\d+[.,]\d{3}$/
+
+/**
+ * {@link parseAmountInput}, but refusing "1.234" and "1,234" when the locale
+ * is only a guess (the number format setting failed or has not loaded): the
+ * two formats read those 1000 times apart. The test reads the digits and
+ * marks the parser reads, without the direction marks and spaces it drops or
+ * takes as grouping, so "1, 500" is "1,500" to both, and the minus sign
+ * (U+2212) as the plain minus, as the parser reads it.
+ */
+export function readTypedAmount(value: string, locale: string, guessed = false): number | null {
+  const bare = value.replace(/[\u200e\u200f\u061c\s]/g, '').replace(/\u2212/g, '-')
+  if (guessed && AMBIGUOUS_MARK.test(bare)) return null
+  return parseAmountInput(value, locale)
+}
+
+/** A number's shortest decimal text ("1.005", not 1.00499… in binary), with
+ *  the exponent JavaScript writes below 1e-6 ("4.6e-7") spelled out
+ *  ("0.00000046") digit for digit, never rounded on the way. */
+function plainDecimalText(abs: number): string {
+  const text = String(abs)
+  const match = /^(\d)(?:\.(\d+))?e-(\d+)$/.exec(text)
+  if (!match) return text
+  return `0.${'0'.repeat(Number(match[3]) - 1)}${match[1]}${match[2] ?? ''}`
+}
+
+/** Rounded half up to `places` decimals on the number's own decimal digits
+ *  ({@link plainDecimalText}), so 1.005 rounds to 1.01 at two places,
+ *  1.0049999 to 1.00, and an asset quantity of 0.0000001 keeps it at eight
+ *  places. Null past 1e21, where the text has an exponent too. */
+export function roundHalfUp(value: number, places: number): number | null {
+  if (!Number.isFinite(value) || Math.abs(value) >= 1e21) return null
+  const text = plainDecimalText(Math.abs(value))
+  const [whole, fraction = ''] = text.split('.')
+  const scale = 10 ** places
+  const units =
+    Number(whole) * scale +
+    Number(fraction.slice(0, places).padEnd(places, '0') || '0') +
+    ((fraction[places] ?? '0') >= '5' ? 1 : 0)
+  return (Math.sign(value) * units) / scale || 0
+}
+
+/** {@link roundHalfUp} to cents. */
+export function toCents(value: number): number | null {
+  return roundHalfUp(value, 2)
+}
+
 /**
  * Render a number into an amount input using the display locale's decimal
  * separator. No grouping: a group separator inside an editable field would

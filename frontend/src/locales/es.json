@@ -2588,6 +2588,19 @@
     "performanceExcludesDividends": "Los rendimientos no incluyen dividendos: solo se registran compras, ventas y splits."
   },
   "reports": {
+    "cashScenario": {
+      "title": "Comparar fechas de pago",
+      "from": "Fecha de pago original",
+      "to": "Nueva fecha de pago",
+      "amount": "Importe ({{currency}}): positivo para ingresos, negativo para gastos",
+      "compare": "Comparar",
+      "scenario": "Escenario",
+      "shortfall": "Primer déficit",
+      "noShortfall": "Sin déficit",
+      "datesError": "Elige dos fechas futuras dentro de la previsión.",
+      "amountError": "El importe supera los ingresos o gastos previstos en la fecha original.",
+      "error": "No se pudieron comparar las fechas de pago."
+    },
     "section": "Analítica",
     "netWorth": "Patrimonio neto",
     "trend": "A lo largo del tiempo",
@@ -4359,6 +4372,25 @@
   "offline": {
     "title": "No se puede conectar con el servidor",
     "description": "Estás sin conexión o Securo se está reiniciando. Tus datos están a salvo y nada ha cambiado. Volveremos a conectar automáticamente en cuanto el servidor responda."
+  },
+  "goalChart": {
+    "region": "Progreso de {{name}}",
+    "title": "Historial y proyección",
+    "historyFailed": "No se pudo cargar el historial. La proyección utiliza el importe actual del objetivo.",
+    "retry": "Reintentar",
+    "loading": "Cargando historial…",
+    "hidden": "Gráfico oculto en modo de privacidad",
+    "chartLabel": "Historial y proyección de {{name}} en {{currency}}",
+    "target": "Objetivo",
+    "today": "Hoy",
+    "deadline": "Fecha límite",
+    "actual": "Importe histórico",
+    "projected": "Proyección",
+    "current": "Importe actual",
+    "notes": {
+      "missing": "No se obtuvieron datos históricos utilizables para este período.",
+      "currency": "El historial no está disponible en la moneda de este objetivo. La proyección utiliza el importe actual del objetivo; no se presupone ningún tipo de cambio."
+    }
   },
   "documentAi": {
     "reading": "Leyendo el documento…",

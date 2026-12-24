@@ -31,6 +31,7 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 - **Lote 8** (2026-12-24): recorrentes. Entraram o vencimento por dia útil com feriados, tolerância e palavras-chave (#1242, #2365, #2522), duplicar (#2374), as frequências a cada 4 semanas, 2 e 3 anos (#2624), o nome igual com outra caixa ou espaço (#2615), a recusa de data final antes da inicial (#2469), a conta certa de um recorrente em conta fechada (#2393), a pontuação de valores em volta da média (#2465) e o status visível no celular (#2568). No fork, `balance_projection` usa as mesmas regras de dia, o aviso de recorrente atrasado olha a data efetiva e a meta por salário conhece as frequências novas. As colunas são a migration `fork_007`. O #2343 espera os recorrentes detectados (#2331).
 - **Lote 9** (2026-12-24): a categoria decide se um crédito é receita ou dinheiro de volta (ADR 0086). As migrações 169 e 170 do upstream viraram `fork_008` e `fork_009`. O calendário segue a regra pela projeção da fork (`balance_projection.py`). Ficaram de fora as partes de reembolsos vinculados e de RLS. O gasto do dia do plano diário continua contando só débitos.
 - **Lote 10** (2026-12-24): aba Performance dos ativos, com retorno ponderado por tempo e por dinheiro, risco, índices e índices compostos. Também a linha de valor investido, o seletor de período, o retorno total e a ordenação das tabelas. O gráfico mantém a seleção de série da fork, e a linha de investido some com uma série isolada. As migrações 134, 135, 144 e 157 viraram `fork_010` a `fork_013`. O recharts subiu para 3.11.3. Ficaram de fora a ferramenta do MCP (#2438), as oito casas decimais (#2028) e a reordenação manual (#1941).
+- **Lote 11** (2026-12-24): gráfico de histórico e projeção nas metas que não são manuais, e a simulação de mover um pagamento previsto no relatório de fluxo de caixa. Sem migração. O `format.ts` ganhou `toCents` e `readTypedAmount`, sem a regra nova de separadores do upstream.
 
 ## Features
 
@@ -80,7 +81,7 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 
 | Feature | O que faz | PR | Commit | Dificuldade | Status |
 |---|---|---|---|---|---|
-| Histórico de metas | Gráficos da evolução de cada meta | [#1842](https://github.com/securo-finance/securo/pull/1842) | `48087ae7` | 🟢 Limpo | ⬜ |
+| Histórico de metas | Gráficos da evolução de cada meta | [#1842](https://github.com/securo-finance/securo/pull/1842) | `48087ae7` | 🟢 Limpo | ✅ lote 11 |
 | Sugerir regra após categorizar | Depois de uma categorização rápida no dashboard, oferece criar uma regra | [#2133](https://github.com/securo-finance/securo/pull/2133) | `8e2a196a` | 🟡 Leve | ⬜ |
 | Conta no painel de transações | Cada linha do widget de transações do dashboard mostra a conta | [#2206](https://github.com/securo-finance/securo/pull/2206) | `f15dfc13` | 🟡 Leve | ⬜ |
 | Meta de quitar dívida | Meta que vai do saldo negativo até zero | [#2074](https://github.com/securo-finance/securo/pull/2074) | `3b473347` | 🟠 Médio | ⬜ |
@@ -88,7 +89,7 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 | Composição em barras nos relatórios | Troca os dois anéis por barras | [#2408](https://github.com/securo-finance/securo/pull/2408) | `cabbffcd` | 🟡 Leve | ⬜ |
 | Widget de assinaturas do cartão | Custo mensal e as cinco maiores; depende de #2141 | [#2142](https://github.com/securo-finance/securo/pull/2142) | `022f0b02` | 🟡 Leve | ⬜ |
 | Esconder transação do dashboard | Some da lista do dashboard e continua nos totais | [#2191](https://github.com/securo-finance/securo/pull/2191) | `d7cded47` | 🔴 Pesado | ⬜ |
-| Simular mudança de pagamento | Compara o fluxo de caixa ao mudar a data de um pagamento | [#2628](https://github.com/securo-finance/securo/pull/2628) | `c8ab2529` | 🟠 Médio | ⬜ |
+| Simular mudança de pagamento | Compara o fluxo de caixa ao mudar a data de um pagamento | [#2628](https://github.com/securo-finance/securo/pull/2628) | `c8ab2529` | 🟠 Médio | ✅ lote 11 |
 
 ### Recorrentes, regras e categorias
 
@@ -291,8 +292,8 @@ Acompanha o que entra na fork vindo de [securo-finance/securo](https://github.co
 |---|---|---|---|---|---|
 | perf: read the income-expenses forecast once per window | reports | [#1905](https://github.com/securo-finance/securo/pull/1905) | `3426e4ed` | 🟢 Limpo | ✅ lote 1 |
 | align Balance Evolution and date badges to accrual mode | dashboard | [#1930](https://github.com/securo-finance/securo/pull/1930) | `68ee9834` | 🟡 Leve | ✅ lote 1 |
-| draw asset history from the last valuation and stop repeating axis months | goals | [#1949](https://github.com/securo-finance/securo/pull/1949) | `d818363d` | 🟠 Médio | ⏭️ depende de #1842 (histórico de metas) |
-| keep the target label above the floor line and off the axis | goals | [#1950](https://github.com/securo-finance/securo/pull/1950) | `72dd367e` | 🟠 Médio | ⏭️ depende de #1842 (histórico de metas) |
+| draw asset history from the last valuation and stop repeating axis months | goals | [#1949](https://github.com/securo-finance/securo/pull/1949) | `d818363d` | 🟠 Médio | ✅ lote 11 |
+| keep the target label above the floor line and off the axis | goals | [#1950](https://github.com/securo-finance/securo/pull/1950) | `72dd367e` | 🟠 Médio | ✅ lote 11 |
 | match tracked goal amounts to the Accounts screen and today's valuations | goals | [#1947](https://github.com/securo-finance/securo/pull/1947) | `c285b481` | 🟢 Limpo | ✅ lote 1 |
 | deduplicate twice-monthly payroll | forecast | [#2011](https://github.com/securo-finance/securo/pull/2011) | `228fb143` | 🟢 Limpo | ✅ lote 1 |
 | count twice-monthly payroll once when a weekend payday moves | forecast | [#2024](https://github.com/securo-finance/securo/pull/2024) | `180f49a9` | 🟡 Leve | ✅ lote 1 |
