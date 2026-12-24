@@ -81,8 +81,11 @@ jobs:
   # in backend/.test_durations (pytest-split). duration_based_chunks cuts the
   # suite, in collection order, into four contiguous runs of tests, so only the
   # files at the three cut points are divided between shards and module setup
-  # is rarely repeated. Each shard writes its own coverage data; the Backend
-  # Tests job below combines them.
+  # is rarely repeated.
+  #
+  # Pull requests run without coverage: its tracer more than doubles the
+  # suite's CPU time. On main, each shard writes its own coverage data and the
+  # Backend Tests job below combines them and enforces the floor.
   backend-shard:
     name: Backend Tests (shard ${{ matrix.group }}/4)
     needs: backend-changes
@@ -134,14 +137,15 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked --all-extras
 
-      - name: Run tests with coverage
+      - name: Run tests
         env:
           POSTGRES_TEST_URL: postgresql+asyncpg://securo_test:securo_test@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/securo_test
           COVERAGE_FILE: .coverage.shard${{ matrix.group }}
+          COVERAGE_ARGS: ${{ github.event_name != 'pull_request' && '--cov=app --cov-report=' || '' }}
         run: |
           uv run --no-sync pytest -n auto --dist loadfile \
             --splits 4 --group ${{ matrix.group }} --splitting-algorithm duration_based_chunks \
-            --cov=app --cov-report= -ra -W error --store-durations
+            $COVERAGE_ARGS -ra -W error --store-durations
 
       # This runner's timings for the tests the shard ran. When the shards
       # drift apart, fold them into .test_durations with
@@ -156,6 +160,7 @@ jobs:
           retention-days: 14
 
       - name: Upload coverage data
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: coverage-shard-${{ matrix.group }}
@@ -165,8 +170,9 @@ jobs:
           retention-days: 1
 
   # The required status check. It passes only when every shard and the lint
-  # job passed (or were skipped because nothing in the backend changed), and
-  # enforces the coverage floor on the combined data of all shards.
+  # job passed (or were skipped because nothing in the backend changed). Outside
+  # pull requests it also enforces the coverage floor on the combined data of
+  # all shards.
   backend-tests:
     name: Backend Tests
     needs: [backend-changes, backend-lint, backend-shard]
@@ -191,23 +197,23 @@ jobs:
           done
 
       - name: Skip coverage
-        if: needs.backend-changes.outputs.run_backend == 'false'
+        if: github.event_name == 'pull_request' || needs.backend-changes.outputs.run_backend == 'false'
         working-directory: .
-        run: echo "No backend-relevant changes; nothing to combine."
+        run: echo "Pull request or no backend-relevant changes; nothing to combine."
 
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-        if: needs.backend-changes.outputs.run_backend != 'false'
+        if: github.event_name != 'pull_request' && needs.backend-changes.outputs.run_backend != 'false'
 
       - name: Set up Python
-        if: needs.backend-changes.outputs.run_backend != 'false'
+        if: github.event_name != 'pull_request' && needs.backend-changes.outputs.run_backend != 'false'
         uses: actions/setup-python@v7
         with:
           python-version-file: backend/.python-version
 
       - name: Set up uv
-        if: needs.backend-changes.outputs.run_backend != 'false'
+        if: github.event_name != 'pull_request' && needs.backend-changes.outputs.run_backend != 'false'
         uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
         with:
           # renovate: datasource=pypi depName=uv
@@ -219,11 +225,11 @@ jobs:
             backend/.python-version
 
       - name: Install dependencies
-        if: needs.backend-changes.outputs.run_backend != 'false'
+        if: github.event_name != 'pull_request' && needs.backend-changes.outputs.run_backend != 'false'
         run: uv sync --locked --all-extras
 
       - name: Download coverage data
-        if: needs.backend-changes.outputs.run_backend != 'false'
+        if: github.event_name != 'pull_request' && needs.backend-changes.outputs.run_backend != 'false'
         uses: actions/download-artifact@v7
         with:
           pattern: coverage-shard-*
@@ -231,14 +237,14 @@ jobs:
           merge-multiple: true
 
       - name: Combine coverage and enforce the floor
-        if: needs.backend-changes.outputs.run_backend != 'false'
+        if: github.event_name != 'pull_request' && needs.backend-changes.outputs.run_backend != 'false'
         run: |
           uv run --no-sync coverage combine .coverage.shard1 .coverage.shard2 .coverage.shard3 .coverage.shard4
           uv run --no-sync coverage xml
           uv run --no-sync coverage report --show-missing --fail-under=60
 
       - name: Upload coverage report
-        if: ${{ always() && needs.backend-changes.outputs.run_backend != 'false' }}
+        if: ${{ always() && github.event_name != 'pull_request' && needs.backend-changes.outputs.run_backend != 'false' }}
         uses: actions/upload-artifact@v7
         with:
           name: coverage-report
