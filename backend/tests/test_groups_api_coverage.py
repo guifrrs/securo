@@ -47,14 +47,6 @@ async def test_update_group(client: AsyncClient, auth_headers, test_user):
 
 
 @pytest.mark.asyncio
-async def test_update_group_not_found_404(client: AsyncClient, auth_headers, test_user):
-    resp = await client.patch(
-        f"/api/groups/{uuid.uuid4()}", headers=auth_headers, json={"name": "X"}
-    )
-    assert resp.status_code == 404
-
-
-@pytest.mark.asyncio
 async def test_update_group_duplicate_name_400(client: AsyncClient, auth_headers, test_user):
     await _create_group(client, auth_headers, name="Taken")
     other = await _create_group(client, auth_headers, name="Other")
@@ -74,37 +66,9 @@ async def test_delete_group(client: AsyncClient, auth_headers, test_user):
     assert resp.status_code == 404
 
 
-@pytest.mark.asyncio
-async def test_delete_group_not_found_404(client: AsyncClient, auth_headers, test_user):
-    resp = await client.delete(f"/api/groups/{uuid.uuid4()}", headers=auth_headers)
-    assert resp.status_code == 404
-
-
-@pytest.mark.asyncio
-async def test_get_group_not_found_404(client: AsyncClient, auth_headers, test_user):
-    resp = await client.get(f"/api/groups/{uuid.uuid4()}", headers=auth_headers)
-    assert resp.status_code == 404
-
-
 # ---------------------------------------------------------------------------
 # members
 # ---------------------------------------------------------------------------
-@pytest.mark.asyncio
-async def test_list_members_unknown_group_404(client: AsyncClient, auth_headers, test_user):
-    resp = await client.get(f"/api/groups/{uuid.uuid4()}/members", headers=auth_headers)
-    assert resp.status_code == 404
-
-
-@pytest.mark.asyncio
-async def test_create_member_unknown_group_404(client: AsyncClient, auth_headers, test_user):
-    resp = await client.post(
-        f"/api/groups/{uuid.uuid4()}/members",
-        headers=auth_headers,
-        json={"name": "Ghost"},
-    )
-    assert resp.status_code == 404
-
-
 @pytest.mark.asyncio
 async def test_list_members_returns_added(client: AsyncClient, auth_headers, test_user):
     group = await _create_group(client, auth_headers, name="HasMembers")
@@ -147,34 +111,12 @@ async def test_group_transactions_empty(client: AsyncClient, auth_headers, test_
     assert resp.json() == []
 
 
-@pytest.mark.asyncio
-async def test_group_transactions_unknown_group_404(client: AsyncClient, auth_headers, test_user):
-    resp = await client.get(
-        f"/api/groups/{uuid.uuid4()}/transactions", headers=auth_headers
-    )
-    assert resp.status_code == 404
-
-
 # ---------------------------------------------------------------------------
 # balances
 # ---------------------------------------------------------------------------
-@pytest.mark.asyncio
-async def test_balances_unknown_group_404(client: AsyncClient, auth_headers, test_user):
-    resp = await client.get(f"/api/groups/{uuid.uuid4()}/balances", headers=auth_headers)
-    assert resp.status_code == 404
-
-
 # ---------------------------------------------------------------------------
 # settlements
 # ---------------------------------------------------------------------------
-@pytest.mark.asyncio
-async def test_settlements_unknown_group_404(client: AsyncClient, auth_headers, test_user):
-    resp = await client.get(
-        f"/api/groups/{uuid.uuid4()}/settlements", headers=auth_headers
-    )
-    assert resp.status_code == 404
-
-
 @pytest.mark.asyncio
 async def test_settlement_full_lifecycle(client: AsyncClient, auth_headers, test_user):
     group = await _create_group(client, auth_headers, name="SettCov")

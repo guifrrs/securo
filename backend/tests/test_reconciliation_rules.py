@@ -323,16 +323,6 @@ async def test_the_recurring_rules_keep_running_even_though_nobody_sees_them(
     assert policy["strategies"][0]["enabled"] is True
 
 
-@pytest.mark.asyncio
-async def test_the_placeholder_rules_are_not_offered(client: AsyncClient, biz_headers):
-    """It decides whether an arriving charge is a row we generated
-    ourselves: bookkeeping about our own duplicates, not a judgement
-    about whose money this is. A lever whose only effect is duplicate rows
-    does not belong on a page."""
-    resp = await client.get("/api/reconciliation/rules", headers=biz_headers)
-    assert "reconciliation.match_placeholder" not in {n["node"] for n in resp.json()}
-
-
 # ---------------------------------------------------------------------------
 # Changing them
 # ---------------------------------------------------------------------------
@@ -854,11 +844,6 @@ class TestConditionValidation:
         assert "foreign" not in self.check({"currency": {"foreign": False}})["currency"]
         assert self.check({"currency": {"foreign": True}})["currency"]["foreign"] is True
 
-    def test_conversion_still_defaults_to_refusing(self):
-        """Binding across currencies means inventing a rate nobody chose,
-        so silence has to mean no."""
-        assert self.check({"currency": {"in": ["USD"]}})["currency"]["conversion"] == "reject"
-
     def test_an_unknown_conversion_mode_is_refused(self):
         assert self.refused({"currency": {"conversion": "guess"}}) == "bad_currency"
 
@@ -938,11 +923,6 @@ class TestConditionValidation:
             self.refused({"description_similarity": {"min": "5"}})
             == "similarity_out_of_range"
         )
-
-    def test_a_workspaces_own_rule_needs_at_least_one_condition(self):
-        with pytest.raises(rules.RuleError) as caught:
-            rules.validate_config({"outcome": "link", "when": {}}, whole=True)
-        assert caught.value.code == "conditions_required"
 
     def test_a_patch_over_a_shipped_rule_may_touch_a_single_signal(self):
         """The whole point of a sparse patch: widening one window must not

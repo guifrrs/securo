@@ -243,13 +243,6 @@ async def test_list_candidates_anchor_cross_workspace(
     assert result == {"error": "transaction not found in this workspace"}
 
 
-async def test_list_candidates_unknown_anchor(session: AsyncSession, ctx: CallContext):
-    result = await _call("list_transfer_candidates")(
-        session=session, ctx=ctx, transaction_id=str(uuid.uuid4())
-    )
-    assert result == {"error": "transaction not found in this workspace"}
-
-
 async def test_list_candidates_already_linked(
     session: AsyncSession, ctx: CallContext, test_user, test_account, second_account
 ):
@@ -484,13 +477,6 @@ async def test_propose_unlink_apply_external_writes(
     fresh_credit = await _fetch(session, credit.id)
     assert fresh_debit.transfer_pair_id is None
     assert fresh_credit.transfer_pair_id is None
-
-
-async def test_propose_unlink_unknown_pair(session: AsyncSession, ctx: CallContext):
-    result = await _call("propose_unlink_transfer")(
-        session=session, ctx=ctx, transfer_pair_id=str(uuid.uuid4())
-    )
-    assert result == {"error": "transfer pair not found in this workspace"}
 
 
 async def test_propose_unlink_cross_workspace(

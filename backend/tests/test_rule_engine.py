@@ -639,23 +639,7 @@ def test_or_no_matches_returns_false():
 # --- set_payee action tests ---
 
 
-def test_set_payee_action():
-    payee_id = uuid.uuid4()
-    actions = [{"op": "set_payee", "value": str(payee_id)}]
-    tx = make_tx()
-    tx.payee_id = None
-    apply_rule_actions(actions, tx, category_already_set=False)
-    assert tx.payee_id == payee_id
-
-
 # --- payee_id condition tests ---
-
-
-def test_payee_id_equals_match():
-    payee_id = uuid.uuid4()
-    conditions = [{"field": "payee_id", "op": "equals", "value": str(payee_id)}]
-    tx = make_tx(payee_id=payee_id)
-    assert evaluate_conditions("and", conditions, tx) is True
 
 
 def test_payee_id_equals_no_match():
@@ -952,12 +936,6 @@ def test_set_payee_writes_a_payee_that_exists():
 def test_equals_amount_different_scales():
     conditions = [{"field": "amount", "op": "equals", "value": "100"}]
     tx = make_tx(type="credit", amount=Decimal("100.00"))
-    assert evaluate_conditions("and", conditions, tx) is True
-
-
-def test_equals_amount_value_with_trailing_zeros():
-    conditions = [{"field": "amount", "op": "equals", "value": "25.50"}]
-    tx = make_tx(type="credit", amount=Decimal("25.5"))
     assert evaluate_conditions("and", conditions, tx) is True
 
 

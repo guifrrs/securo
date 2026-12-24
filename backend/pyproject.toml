@@ -111,10 +111,10 @@ asyncio_default_test_loop_scope = "session"
 testpaths = ["tests"]
 
 [tool.coverage.run]
-# FastAPI/Starlette route handlers run on SQLAlchemy's greenlet, so coverage.py
-# must track greenlet (and thread) execution contexts — otherwise async endpoint
-# bodies execute but their lines are never attributed, under-reporting every API module.
-concurrency = ["greenlet", "thread"]
+# sys.monitoring sees every thread and SQLAlchemy's greenlets by itself, at about
+# half the test time of the C tracer. It rejects concurrency = ["greenlet"], and
+# the C tracer needs it: without it, async endpoint bodies go uncounted.
+core = "sysmon"
 omit = [
     "app/cli.py",
     "app/worker.py",

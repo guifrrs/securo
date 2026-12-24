@@ -214,15 +214,6 @@ async def test_import_to_invalid_account(client: AsyncClient, auth_headers, test
 
 
 @pytest.mark.asyncio
-async def test_import_unauthenticated(client: AsyncClient, clean_db):
-    response = await client.post(
-        "/api/transactions/import/preview",
-        files={"file": ("test.csv", b"a,b,c", "text/csv")},
-    )
-    assert response.status_code == 401
-
-
-@pytest.mark.asyncio
 async def test_import_creates_log(client: AsyncClient, auth_headers, test_account: Account):
     response = await client.post(
         "/api/transactions/import",

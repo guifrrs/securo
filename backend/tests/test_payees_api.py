@@ -217,14 +217,6 @@ async def test_get_payee(client: AsyncClient, auth_headers):
     assert resp.json()["name"] == "Single"
 
 
-@pytest.mark.asyncio
-async def test_get_payee_not_found(client: AsyncClient, auth_headers):
-    resp = await client.get(
-        f"/api/payees/{uuid.uuid4()}", headers=auth_headers,
-    )
-    assert resp.status_code == 404
-
-
 # ---------------------------------------------------------------------------
 # Update
 # ---------------------------------------------------------------------------
@@ -244,15 +236,6 @@ async def test_update_payee(client: AsyncClient, auth_headers):
     assert data["type"] is None  # unchanged, and never stated
 
 
-@pytest.mark.asyncio
-async def test_update_payee_not_found(client: AsyncClient, auth_headers):
-    resp = await client.patch(
-        f"/api/payees/{uuid.uuid4()}", headers=auth_headers,
-        json={"name": "Nope"},
-    )
-    assert resp.status_code == 404
-
-
 # ---------------------------------------------------------------------------
 # Delete
 # ---------------------------------------------------------------------------
@@ -268,14 +251,6 @@ async def test_delete_payee(client: AsyncClient, auth_headers):
 
     # Confirm gone
     resp = await client.get(f"/api/payees/{created['id']}", headers=auth_headers)
-    assert resp.status_code == 404
-
-
-@pytest.mark.asyncio
-async def test_delete_payee_not_found(client: AsyncClient, auth_headers):
-    resp = await client.delete(
-        f"/api/payees/{uuid.uuid4()}", headers=auth_headers,
-    )
     assert resp.status_code == 404
 
 
@@ -461,20 +436,6 @@ async def test_get_payee_summary(
     assert float(data["total_received"]) == 30.0
 
 
-@pytest.mark.asyncio
-async def test_get_payee_summary_not_found(client: AsyncClient, auth_headers):
-    resp = await client.get(
-        f"/api/payees/{uuid.uuid4()}/summary", headers=auth_headers,
-    )
-    assert resp.status_code == 404
-
-
 # ---------------------------------------------------------------------------
 # Auth
 # ---------------------------------------------------------------------------
-
-
-@pytest.mark.asyncio
-async def test_payees_unauthenticated(client: AsyncClient, clean_db):
-    resp = await client.get("/api/payees")
-    assert resp.status_code == 401

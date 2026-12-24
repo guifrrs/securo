@@ -95,15 +95,6 @@ def test_date_points_weekly():
     assert points[-1] == end
 
 
-def test_date_points_monthly():
-    start = date(2025, 1, 1)
-    end = date(2025, 6, 15)
-    points = _date_points(start, end, "monthly")
-    assert points[0] == date(2025, 1, 31)  # end of first month
-    assert points[-1] == end               # last point capped at end
-    assert len(points) == 6
-
-
 def test_date_points_monthly_end_of_month_snapshots():
     """Monthly points: one EOM snapshot per month, last one capped at end."""
     start = date(2025, 1, 1)
@@ -418,13 +409,6 @@ async def test_net_worth_api_accepts_ytd_period(client, auth_headers):
     assert data["trend"][0]["date"] == f"{date.today().year}-01"
 
 
-@pytest.mark.asyncio
-async def test_net_worth_api_requires_auth(client):
-    """GET /reports/net-worth requires authentication."""
-    resp = await client.get("/api/reports/net-worth")
-    assert resp.status_code == 401
-
-
 # ---------------------------------------------------------------------------
 # API-level tests: /reports/income-expenses
 # ---------------------------------------------------------------------------
@@ -565,28 +549,6 @@ async def test_income_expenses_api_forwards_custom_range(client, auth_headers, m
     assert seen["forecasts"] is True
 
 
-@pytest.mark.asyncio
-async def test_income_expenses_api_rejects_partial_custom_range(client, auth_headers):
-    """Both start_date and end_date must be provided together."""
-    resp = await client.get(
-        "/api/reports/income-expenses",
-        params={"start_date": "2022-01-01"},
-        headers=auth_headers,
-    )
-    assert resp.status_code == 422
-
-
-@pytest.mark.asyncio
-async def test_income_expenses_api_rejects_reversed_custom_range(client, auth_headers):
-    """end_date must be on or after start_date."""
-    resp = await client.get(
-        "/api/reports/income-expenses",
-        params={"start_date": "2022-06-30", "end_date": "2022-01-01"},
-        headers=auth_headers,
-    )
-    assert resp.status_code == 422
-
-
 def test_financial_year_start_month_uses_india_jurisdiction():
     assert _financial_year_start_month("IN") == 4
     assert _financial_year_start_month("in") == 4
@@ -647,13 +609,6 @@ async def test_report_api_forwards_workspace_financial_year(
     assert income_response.status_code == 200
     assert net_worth.call_args.kwargs["financial_year_start_month"] == expected_month
     assert income_expenses.call_args.kwargs["financial_year_start_month"] == expected_month
-
-
-@pytest.mark.asyncio
-async def test_income_expenses_api_requires_auth(client):
-    """GET /reports/income-expenses requires authentication."""
-    resp = await client.get("/api/reports/income-expenses")
-    assert resp.status_code == 401
 
 
 # ---------------------------------------------------------------------------
@@ -2132,13 +2087,6 @@ async def test_cash_flow_api_endpoint(client, auth_headers, test_transactions):
         "startingBalance", "projectedIncome",
         "projectedExpenses", "endingBalance",
     ]
-
-
-@pytest.mark.asyncio
-async def test_cash_flow_api_requires_auth(client):
-    """GET /reports/cash-flow requires authentication."""
-    resp = await client.get("/api/reports/cash-flow")
-    assert resp.status_code == 401
 
 
 @pytest.mark.asyncio

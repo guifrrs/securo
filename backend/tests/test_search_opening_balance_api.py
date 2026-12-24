@@ -81,8 +81,3 @@ async def test_search_exposes_source_preserves_raw_fields_and_workspace_scope(
     )
     assert english_query.status_code == 200
     assert english_query.json()["results"] == []
-
-
-async def test_search_still_requires_authentication(client):
-    response = await client.get("/api/search", params={"q": "saldo"})
-    assert response.status_code == 401

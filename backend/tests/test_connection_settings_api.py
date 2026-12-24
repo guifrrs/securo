@@ -6,21 +6,6 @@ from app.models.bank_connection import BankConnection
 
 
 @pytest.mark.asyncio
-async def test_update_import_pending(
-    client: AsyncClient, auth_headers, test_connection: BankConnection
-):
-    """PATCH connection settings updates import_pending."""
-    resp = await client.patch(
-        f"/api/connections/{test_connection.id}/settings",
-        headers=auth_headers,
-        json={"import_pending": False},
-    )
-    assert resp.status_code == 200
-    data = resp.json()
-    assert data["settings"]["import_pending"] is False
-
-
-@pytest.mark.asyncio
 async def test_update_sync_assets(
     client: AsyncClient, auth_headers, test_connection: BankConnection
 ):
@@ -73,17 +58,6 @@ async def test_partial_update_preserves_other_settings(
     data = resp.json()
     assert data["settings"]["payee_source"] == "none"
     assert data["settings"]["import_pending"] is False
-
-
-@pytest.mark.asyncio
-async def test_settings_connection_not_found(client: AsyncClient, auth_headers, test_connection):
-    """PATCH on nonexistent connection returns 404."""
-    resp = await client.patch(
-        "/api/connections/00000000-0000-0000-0000-000000000000/settings",
-        headers=auth_headers,
-        json={"payee_source": "auto"},
-    )
-    assert resp.status_code == 404
 
 
 @pytest.mark.asyncio

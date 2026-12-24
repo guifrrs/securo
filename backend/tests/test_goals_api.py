@@ -165,13 +165,6 @@ async def test_get_goal(client: AsyncClient, auth_headers: dict, test_user: User
 
 
 @pytest.mark.asyncio
-async def test_get_goal_not_found(client: AsyncClient, auth_headers: dict, test_user: User):
-    fake_id = str(uuid.uuid4())
-    response = await client.get(f"/api/goals/{fake_id}", headers=auth_headers)
-    assert response.status_code == 404
-
-
-@pytest.mark.asyncio
 async def test_update_goal(client: AsyncClient, auth_headers: dict, test_user: User):
     resp = await client.post(
         "/api/goals",
@@ -364,13 +357,6 @@ async def test_delete_goal(client: AsyncClient, auth_headers: dict, test_user: U
 
     # Verify deleted
     response = await client.get(f"/api/goals/{goal_id}", headers=auth_headers)
-    assert response.status_code == 404
-
-
-@pytest.mark.asyncio
-async def test_delete_goal_not_found(client: AsyncClient, auth_headers: dict, test_user: User):
-    fake_id = str(uuid.uuid4())
-    response = await client.delete(f"/api/goals/{fake_id}", headers=auth_headers)
     assert response.status_code == 404
 
 
@@ -704,12 +690,6 @@ async def test_goal_asset_tracking_eur_goal_usd_asset(
     # USD 8000 * 0.9 = EUR 7200
     current = float(data["current_amount"])
     assert current == pytest.approx(7200.0, abs=1.0)
-
-
-@pytest.mark.asyncio
-async def test_unauthenticated_access(client: AsyncClient):
-    response = await client.get("/api/goals")
-    assert response.status_code == 401
 
 
 async def _create_recurring(

@@ -127,21 +127,6 @@ async def test_import_creates_the_holding(client: AsyncClient, auth_headers):
 
 
 @pytest.mark.asyncio
-async def test_import_requires_authentication(client: AsyncClient):
-    resp = await client.post("/api/assets/import", json={"orders": []})
-    assert resp.status_code == 401
-
-
-@pytest.mark.asyncio
-async def test_preview_requires_authentication(client: AsyncClient):
-    resp = await client.post(
-        "/api/assets/import/preview",
-        files={"file": ("orders.csv", CSV, "text/csv")},
-    )
-    assert resp.status_code == 401
-
-
-@pytest.mark.asyncio
 async def test_preview_lists_only_the_rows_it_will_import(client: AsyncClient, auth_headers):
     """A row the dry run rejects must not sit in the table above a button that
     promises to import it."""

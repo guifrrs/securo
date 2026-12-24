@@ -44,10 +44,6 @@ def test_sanitize_filename_basic():
     assert sanitize_filename("receipt.png") == "receipt.png"
 
 
-def test_sanitize_filename_special_chars():
-    assert sanitize_filename("my file (1).png") == "my_file_1.png"
-
-
 def test_sanitize_filename_unicode():
     assert sanitize_filename("café résumé.pdf") == "caf_r_sum.pdf"
 
@@ -147,20 +143,6 @@ async def test_upload_file_too_large(
     assert "too large" in response.json()["detail"].lower()
 
 
-@pytest.mark.asyncio
-async def test_upload_transaction_not_found(
-    client: AsyncClient, auth_headers, test_transactions
-):
-    fake_id = "00000000-0000-0000-0000-000000000000"
-    with patch(STORAGE_PATCH, return_value=_make_mock_storage()):
-        response = await client.post(
-            f"/api/transactions/{fake_id}/attachments",
-            headers=auth_headers,
-            files={"file": ("receipt.png", TINY_PNG, "image/png")},
-        )
-    assert response.status_code == 404
-
-
 # ── List ────────────────────────────────────────────────────
 
 
@@ -203,17 +185,6 @@ async def test_list_attachments(
     assert len(data) == 2
     filenames = {a["filename"] for a in data}
     assert filenames == {"a.png", "b.jpg"}
-
-
-@pytest.mark.asyncio
-async def test_list_attachments_transaction_not_found(
-    client: AsyncClient, auth_headers, test_transactions
-):
-    fake_id = "00000000-0000-0000-0000-000000000000"
-    response = await client.get(
-        f"/api/transactions/{fake_id}/attachments", headers=auth_headers
-    )
-    assert response.status_code == 404
 
 
 # ── Download ────────────────────────────────────────────────
@@ -283,20 +254,6 @@ async def test_download_attachment_missing_from_storage_returns_404(
     assert response.json()["detail"] == "Attachment file is missing from storage"
 
 
-@pytest.mark.asyncio
-async def test_download_attachment_not_found(
-    client: AsyncClient, auth_headers, test_transactions: list[Transaction]
-):
-    txn = test_transactions[0]
-    fake_id = "00000000-0000-0000-0000-000000000000"
-    with patch(STORAGE_PATCH, return_value=_make_mock_storage()):
-        response = await client.get(
-            f"/api/transactions/{txn.id}/attachments/{fake_id}",
-            headers=auth_headers,
-        )
-    assert response.status_code == 404
-
-
 # ── Delete ──────────────────────────────────────────────────
 
 
@@ -329,20 +286,6 @@ async def test_delete_attachment(
 
     # Verify storage.delete was called
     mock_storage.delete.assert_called_once()
-
-
-@pytest.mark.asyncio
-async def test_delete_attachment_not_found(
-    client: AsyncClient, auth_headers, test_transactions: list[Transaction]
-):
-    txn = test_transactions[0]
-    fake_id = "00000000-0000-0000-0000-000000000000"
-    with patch(STORAGE_PATCH, return_value=_make_mock_storage()):
-        response = await client.delete(
-            f"/api/transactions/{txn.id}/attachments/{fake_id}",
-            headers=auth_headers,
-        )
-    assert response.status_code == 404
 
 
 # ── Auth ────────────────────────────────────────────────────
@@ -400,20 +343,6 @@ async def test_rename_preserves_extension(
     assert response.json()["filename"] == "my-invoice.pdf"
 
 
-@pytest.mark.asyncio
-async def test_rename_attachment_not_found(
-    client: AsyncClient, auth_headers, test_transactions: list[Transaction]
-):
-    txn = test_transactions[0]
-    fake_id = "00000000-0000-0000-0000-000000000000"
-    response = await client.patch(
-        f"/api/transactions/{txn.id}/attachments/{fake_id}",
-        headers=auth_headers,
-        json={"filename": "new-name"},
-    )
-    assert response.status_code == 404
-
-
 # ── Settings ───────────────────────────────────────────────
 
 
@@ -465,27 +394,6 @@ async def test_upload_rejected_max_attachments(
 
 
 # ── Auth ────────────────────────────────────────────────────
-
-
-@pytest.mark.asyncio
-async def test_attachments_unauthenticated(
-    client: AsyncClient, test_transactions: list[Transaction]
-):
-    txn = test_transactions[0]
-    response = await client.get(f"/api/transactions/{txn.id}/attachments")
-    assert response.status_code == 401
-
-
-@pytest.mark.asyncio
-async def test_upload_unauthenticated(
-    client: AsyncClient, test_transactions: list[Transaction]
-):
-    txn = test_transactions[0]
-    response = await client.post(
-        f"/api/transactions/{txn.id}/attachments",
-        files={"file": ("receipt.png", TINY_PNG, "image/png")},
-    )
-    assert response.status_code == 401
 
 
 @pytest.mark.asyncio

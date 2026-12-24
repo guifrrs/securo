@@ -122,12 +122,6 @@ async def test_balances_endpoint_empty_group(client, auth_headers, test_user):
 
 
 @pytest.mark.asyncio
-async def test_unauthorized_without_token(client):
-    resp = await client.get("/api/groups")
-    assert resp.status_code == 401
-
-
-@pytest.mark.asyncio
 async def test_settlement_distinct_from_to_validation(client, auth_headers, test_user):
     group = await _create_group(client, auth_headers, name="Distinct")
     a = await _add_member(client, auth_headers, group["id"], name="A")

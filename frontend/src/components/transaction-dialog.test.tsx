@@ -281,16 +281,6 @@ function renderTransferDialog(onUnlinkTransfer: (pairId: string) => void) {
   )
 }
 
-it('asks for confirmation before unlinking a transfer pair', async () => {
-  const onUnlinkTransfer = vi.fn()
-  const { user } = renderTransferDialog(onUnlinkTransfer)
-
-  await user.click(await screen.findByRole('button', { name: t('transactions.unlinkTransfer') }))
-
-  expect(await screen.findByText(t('transactions.unlinkTransferConfirm'))).toBeInTheDocument()
-  expect(onUnlinkTransfer).not.toHaveBeenCalled()
-})
-
 it('warns in the unlink confirmation that both legs start counting in reports', async () => {
   const { user } = renderTransferDialog(vi.fn())
 

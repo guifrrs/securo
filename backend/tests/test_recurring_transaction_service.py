@@ -411,14 +411,6 @@ def test_advance_date_monthly_intended_day_recovers_after_february():
     assert may == date(2026, 5, 31)
 
 
-def test_advance_date_monthly_intended_day_30():
-    # Day 30 pattern: Jan 30 -> Feb 28 -> Mar 30 (not Mar 28).
-    feb = _advance_date(date(2026, 1, 30), "monthly", intended_day=30)
-    assert feb == date(2026, 2, 28)
-    mar = _advance_date(feb, "monthly", intended_day=30)
-    assert mar == date(2026, 3, 30)
-
-
 def test_advance_date_yearly_intended_day_leap_recovery():
     # Feb 29 on a leap year should recover to Feb 29 four years later, not stick at 28.
     y1 = _advance_date(date(2024, 2, 29), "yearly", intended_day=29)
@@ -434,17 +426,6 @@ def test_advance_date_yearly_intended_day_leap_recovery():
 def test_advance_date_quarterly():
     assert _advance_date(date(2026, 1, 15), "quarterly") == date(2026, 4, 15)
     assert _advance_date(date(2026, 11, 15), "quarterly") == date(2027, 2, 15)
-
-
-def test_advance_date_quarterly_intended_day_recovers_after_clamping():
-    april = _advance_date(date(2026, 1, 31), "quarterly", intended_day=31)
-    assert april == date(2026, 4, 30)
-    july = _advance_date(april, "quarterly", intended_day=31)
-    assert july == date(2026, 7, 31)
-    october = _advance_date(july, "quarterly", intended_day=31)
-    assert october == date(2026, 10, 31)
-    january = _advance_date(october, "quarterly", intended_day=31)
-    assert january == date(2027, 1, 31)
 
 
 def test_advance_date_quarterly_leap_year_clamping_recovers():

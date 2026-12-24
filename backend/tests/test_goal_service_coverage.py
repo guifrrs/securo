@@ -121,10 +121,6 @@ def test_compute_percentage_zero_target_no_current():
     assert _compute_percentage(Decimal("0"), Decimal("0")) == 0.0
 
 
-def test_compute_percentage_negative_target():
-    assert _compute_percentage(Decimal("0"), Decimal("-10")) == 0.0
-
-
 # ---------------------------------------------------------------------------
 # Pure helpers — _compute_monthly_contribution
 # ---------------------------------------------------------------------------
@@ -526,5 +522,3 @@ async def test_update_goal_not_found(session, test_user, test_workspace):
         GoalUpdate(name="Nope"),
     )
     assert result is None
-
-

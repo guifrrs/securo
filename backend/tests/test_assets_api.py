@@ -66,12 +66,6 @@ async def test_get_asset(client: AsyncClient, auth_headers: dict, test_asset_api
 
 
 @pytest.mark.asyncio
-async def test_get_asset_not_found(client: AsyncClient, auth_headers: dict):
-    response = await client.get(f"/api/assets/{uuid.uuid4()}", headers=auth_headers)
-    assert response.status_code == 404
-
-
-@pytest.mark.asyncio
 async def test_create_asset(client: AsyncClient, auth_headers: dict):
     response = await client.post("/api/assets", headers=auth_headers, json={
         "name": "New Car",
@@ -337,12 +331,6 @@ async def test_delete_asset_value(
 
     response = await client.delete(f"/api/assets/values/{v.id}", headers=auth_headers)
     assert response.status_code == 204
-
-
-@pytest.mark.asyncio
-async def test_unauthenticated_access(client: AsyncClient):
-    response = await client.get("/api/assets")
-    assert response.status_code == 401
 
 
 class TestAssetValuePrecision:

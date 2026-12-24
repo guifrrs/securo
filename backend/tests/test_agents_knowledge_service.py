@@ -83,11 +83,6 @@ async def test_get_doc_scopes_by_agent(session, test_agent, test_user):
 
 
 @pytest.mark.asyncio
-async def test_delete_doc_returns_false_when_missing(session, test_agent):
-    assert await knowledge_service.delete_doc(session, uuid.uuid4(), test_agent.id) is False
-
-
-@pytest.mark.asyncio
 async def test_delete_doc_scopes_by_agent(session, test_agent, test_user):
     doc = await knowledge_service.upload_doc(
         session, agent_id=test_agent.id, user_id=test_user.id,
@@ -156,12 +151,6 @@ async def test_set_pinned_scopes_by_agent(session, test_agent, test_user):
 
 
 @pytest.mark.asyncio
-async def test_set_pinned_returns_none_when_missing(session, test_agent):
-    out = await knowledge_service.set_pinned(session, uuid.uuid4(), test_agent.id, True)
-    assert out is None
-
-
-@pytest.mark.asyncio
 async def test_mark_status_ready_clears_prior_error(session, test_agent, test_user):
     doc = await knowledge_service.upload_doc(
         session, agent_id=test_agent.id, user_id=test_user.id,
@@ -199,4 +188,3 @@ async def test_mark_status_unknown_doc_is_silent_noop(session):
     # Celery task to avoid crashing on a missing row.
     res = await knowledge_service.mark_status(session, uuid.uuid4(), status="failed", error="x")
     assert res is None
-

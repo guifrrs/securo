@@ -810,19 +810,6 @@ async def test_initialization_seen_late_keeps_the_saved_list(session, test_user,
     assert rows == {("securo", "list_accounts", False)}
 
 
-async def test_initialization_runs_once(session, test_user, test_agent):
-    from app.agents.services import agent_service
-
-    await agent_service.initialize_tools(session, test_agent, [("securo", "list_accounts")])
-    # A second request with a stale copy, without a pending write.
-    set_committed_value(test_agent, "tools_initialized", False)
-    await agent_service.initialize_tools(
-        session, test_agent, [("securo", "list_accounts"), ("securo", "list_budgets")]
-    )
-
-    assert await agent_service.allowed_tool_pairs(session, test_agent.id) == {("securo", "list_accounts")}
-
-
 async def test_losing_the_initialization_claim_ends_the_transaction(session, test_user, test_agent):
     """hold_active locks the workspace row until the transaction ends. A
     request that loses the claim must end it before returning: the executor

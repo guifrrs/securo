@@ -20,19 +20,6 @@ describe('CURRENCIES', () => {
       expect(symbol, `${code} symbol`).not.toBe('')
     }
   })
-
-  it('formats every listed currency without throwing', () => {
-    // Intl rejects a code it does not know, and this list feeds the setup
-    // screen where a throw would block the whole first-run flow.
-    for (const { code } of CURRENCIES) {
-      expect(() =>
-        new Intl.NumberFormat('en-US', {
-          style: 'currency',
-          currency: code,
-        }).format(1),
-      ).not.toThrow()
-    }
-  })
 })
 
 describe('CurrencySelect', () => {

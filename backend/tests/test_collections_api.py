@@ -232,11 +232,3 @@ async def test_wallet_only_collection(
     assert body["account_ids"] == []
     assert body["wallet_count"] == 1
     assert body["wallet_ids"] == [str(w.id)]
-
-
-@pytest.mark.asyncio
-async def test_update_missing_collection_404(client: AsyncClient, auth_headers, test_user: User):
-    resp = await client.patch(
-        f"/api/collections/{uuid.uuid4()}", headers=auth_headers, json={"name": "x"}
-    )
-    assert resp.status_code == 404

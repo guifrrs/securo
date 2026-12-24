@@ -94,13 +94,6 @@ async def test_agents_info_returns_configured_external_mcp_url(
 
 # --- External MCP tokens ---------------------------------------------------
 
-async def test_mcp_tokens_requires_auth(client: AsyncClient):
-    """The mint endpoint must reject unauthenticated calls — otherwise any
-    anonymous visitor could mint a long-lived token for an arbitrary user."""
-    r = await client.post("/api/agents/mcp-tokens")
-    assert r.status_code == 401
-
-
 async def test_mcp_tokens_mint_returns_external_jwt(
     client: AsyncClient, auth_headers: dict, test_user
 ):

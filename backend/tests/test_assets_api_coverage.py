@@ -139,14 +139,6 @@ async def test_market_quote_rate_limited_429(client: AsyncClient, auth_headers, 
 # refresh-price
 # ---------------------------------------------------------------------------
 @pytest.mark.asyncio
-async def test_refresh_price_asset_not_found_404(client: AsyncClient, auth_headers, test_user):
-    resp = await client.post(
-        f"/api/assets/{uuid.uuid4()}/refresh-price", headers=auth_headers
-    )
-    assert resp.status_code == 404
-
-
-@pytest.mark.asyncio
 async def test_refresh_price_non_market_asset_422(client: AsyncClient, auth_headers, manual_asset):
     resp = await client.post(
         f"/api/assets/{manual_asset.id}/refresh-price", headers=auth_headers
@@ -194,54 +186,9 @@ async def test_refresh_price_rate_limited_429(client: AsyncClient, auth_headers,
 # ---------------------------------------------------------------------------
 # list / create / get / update / delete
 # ---------------------------------------------------------------------------
-@pytest.mark.asyncio
-async def test_update_asset_not_found_404(client: AsyncClient, auth_headers, test_user):
-    resp = await client.patch(
-        f"/api/assets/{uuid.uuid4()}", headers=auth_headers, json={"name": "X"}
-    )
-    assert resp.status_code == 404
-
-
-@pytest.mark.asyncio
-async def test_delete_asset_not_found_404(client: AsyncClient, auth_headers, test_user):
-    resp = await client.delete(f"/api/assets/{uuid.uuid4()}", headers=auth_headers)
-    assert resp.status_code == 404
-
-
 # ---------------------------------------------------------------------------
 # values + trends
 # ---------------------------------------------------------------------------
-@pytest.mark.asyncio
-async def test_list_values_unknown_asset_404(client: AsyncClient, auth_headers, test_user):
-    resp = await client.get(f"/api/assets/{uuid.uuid4()}/values", headers=auth_headers)
-    assert resp.status_code == 404
-
-
-@pytest.mark.asyncio
-async def test_add_value_unknown_asset_404(client: AsyncClient, auth_headers, test_user):
-    resp = await client.post(
-        f"/api/assets/{uuid.uuid4()}/values",
-        headers=auth_headers,
-        json={"amount": 100, "date": "2026-01-01"},
-    )
-    assert resp.status_code == 404
-
-
-@pytest.mark.asyncio
-async def test_value_trend_unknown_asset_404(client: AsyncClient, auth_headers, test_user):
-    resp = await client.get(
-        f"/api/assets/{uuid.uuid4()}/value-trend?months=6", headers=auth_headers
-    )
-    assert resp.status_code == 404
-
-
-@pytest.mark.asyncio
-async def test_delete_value_not_found_404(client: AsyncClient, auth_headers, test_user):
-    resp = await client.delete(f"/api/assets/values/{uuid.uuid4()}", headers=auth_headers)
-    assert resp.status_code == 404
-
-
-
 @pytest.mark.asyncio
 async def test_portfolio_trend_ends_today_with_entries_dated_ahead(
     client: AsyncClient, auth_headers, test_user

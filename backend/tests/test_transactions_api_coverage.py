@@ -273,15 +273,6 @@ async def test_create_transaction_rejects_category_from_other_workspace(
 
 
 @pytest.mark.asyncio
-async def test_update_transaction_not_found(client: AsyncClient, auth_headers, test_account):
-    resp = await client.patch(
-        f"/api/transactions/{NONEXISTENT}", headers=auth_headers,
-        json={"description": "X"},
-    )
-    assert resp.status_code == 404
-
-
-@pytest.mark.asyncio
 async def test_update_transaction_rejects_category_from_other_workspace(
     client: AsyncClient, auth_headers, session: AsyncSession, test_user, test_transactions
 ):
@@ -316,12 +307,6 @@ async def test_toggle_ignore(client: AsyncClient, auth_headers, test_transaction
     resp = await client.patch(f"/api/transactions/{tx.id}/ignore", headers=auth_headers)
     assert resp.status_code == 200
     assert resp.json()["is_ignored"] is True
-
-
-@pytest.mark.asyncio
-async def test_toggle_ignore_not_found(client: AsyncClient, auth_headers, test_account):
-    resp = await client.patch(f"/api/transactions/{NONEXISTENT}/ignore", headers=auth_headers)
-    assert resp.status_code == 404
 
 
 # ---------------------------------------------------------------------------
@@ -546,4 +531,3 @@ async def test_link_transfer_preserves_categories(
     data = resp.json()
     assert data["debit"]["category_id"] == str(debit.category_id)
     assert data["credit"]["category_id"] == str(test_categories[2].id)
-

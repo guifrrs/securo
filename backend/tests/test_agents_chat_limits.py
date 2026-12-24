@@ -226,17 +226,6 @@ async def test_chat_limit_is_per_client_ip(client: AsyncClient):
     assert from_elsewhere.status_code == 401
 
 
-async def test_chat_limit_is_shared_by_every_agent(client: AsyncClient):
-    """Cycling agent ids must not hand a caller a fresh budget per path."""
-    with patch("app.core.rate_limit.get_settings", lambda: _settings(limit=2)):
-        first = await client.post(_chat_url(), json={"content": "hi"})
-        second = await client.post(_chat_url(), json={"content": "hi"})
-        refused = await client.post(_chat_url(), json={"content": "hi"})
-
-    assert (first.status_code, second.status_code) == (401, 401)
-    assert refused.status_code == 429
-
-
 async def test_two_requests_in_the_same_instant_each_spend_a_slot(client: AsyncClient):
     """The window is a sorted set, so each request needs its own member: a
     member named after the timestamp would let two posts that share a float

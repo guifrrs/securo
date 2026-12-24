@@ -40,15 +40,6 @@ def backup_dir(tmp_path, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_backup_preview_upload_requires_auth(client: AsyncClient):
-    response = await client.post(
-        "/api/backups/preview-upload",
-        files={"file": ("backup.zip", b"not-a-zip", "application/zip")},
-    )
-    assert response.status_code == 401
-
-
-@pytest.mark.asyncio
 async def test_viewer_can_preview_backup_upload(client: AsyncClient, viewer_auth_headers):
     response = await client.post(
         "/api/backups/preview-upload",

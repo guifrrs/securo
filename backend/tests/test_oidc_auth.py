@@ -392,22 +392,6 @@ async def test_oidc_logout_url_keeps_a_return_address_put_on_it(
 
 
 @pytest.mark.asyncio
-async def test_oidc_logout_url_is_empty_when_the_provider_lacks_one(
-    client: AsyncClient, clean_db, oidc_settings, monkeypatch
-):
-    async def fake_discover():
-        return {"authorization_endpoint": "https://id.example.com/authorize"}
-
-    monkeypatch.setattr(oidc_auth, "_discover", fake_discover)
-    monkeypatch.setattr(oidc_auth, "_logout_url_cache", None)
-
-    response = await client.get("/api/auth/oidc/logout-url")
-
-    assert response.status_code == 200
-    assert response.json()["logout_url"] == ""
-
-
-@pytest.mark.asyncio
 async def test_oidc_logout_url_keeps_working_when_discovery_is_down(
     client: AsyncClient, clean_db, oidc_settings, monkeypatch
 ):

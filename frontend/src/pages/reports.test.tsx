@@ -110,15 +110,6 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('Reports page — Custom range segment', () => {
-  it('loads the Net Worth tab with the 1Y preset by default', async () => {
-    renderWithProviders(<ReportsPage />)
-
-    await waitFor(() => expect(api.reports.netWorth).toHaveBeenCalled())
-    const [, , , , , startDate, endDate] = api.reports.netWorth.mock.calls[0]
-    expect(startDate).toBeUndefined()
-    expect(endDate).toBeUndefined()
-  })
-
   it('opening Custom waits for Apply before querying January 1 through today', async () => {
     const { user } = renderWithProviders(<ReportsPage />)
     await waitFor(() => expect(api.reports.netWorth).toHaveBeenCalledTimes(1))

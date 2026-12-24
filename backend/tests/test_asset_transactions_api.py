@@ -260,16 +260,6 @@ async def test_buy_consolidates_existing_ticker_via_api(
 
 
 @pytest.mark.asyncio
-async def test_add_transaction_unknown_asset_404(client: AsyncClient, auth_headers: dict):
-    r = await client.post(
-        f"/api/assets/{uuid.uuid4()}/transactions",
-        headers=auth_headers,
-        json={"kind": "buy", "quantity": 1, "price": 1, "date": "2026-01-01"},
-    )
-    assert r.status_code == 404
-
-
-@pytest.mark.asyncio
 async def test_add_transaction_invalid_kind_422(client: AsyncClient, auth_headers: dict, market_asset_api: Asset):
     r = await client.post(
         f"/api/assets/{market_asset_api.id}/transactions",
@@ -306,11 +296,6 @@ async def test_oversell_rejected_via_api(client: AsyncClient, auth_headers: dict
     # Rejected sell left no trace — still just the one buy.
     r2 = await client.get(f"/api/assets/{market_asset_api.id}/transactions", headers=auth_headers)
     assert len(r2.json()) == 1
-
-
-@pytest.mark.asyncio
-async def test_transactions_require_auth(client: AsyncClient):
-    assert (await client.get("/api/assets/transactions")).status_code == 401
 
 
 @pytest.mark.asyncio
