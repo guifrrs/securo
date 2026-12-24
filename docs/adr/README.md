@@ -67,3 +67,4 @@ Each file here records one decision about how Securo is built: what we chose, wh
 | [0086](0086-the-category-decides-what-a-credit-means.md) | The category decides whether a credit is income or money back |
 | [0065](0065-portfolio-risk-metrics.md) | Portfolio risk metrics come from the same flow-adjusted returns as the Performance chart |
 | [0094](0094-asset-payouts-in-their-own-table.md) | A holding's payouts live in their own table and can be linked to the credits that brought them in |
+| [Fork 0001](fork-0001-what-a-typed-value-says.md) | A typed value is money moved unless its owner says it is a return, and a market holding is measured from its first stored price |

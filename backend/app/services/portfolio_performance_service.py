@@ -121,6 +121,25 @@ def _is_synced_fixed_income(asset: Asset) -> bool:
     return normalized in _SYNCED_FIXED_INCOME_TYPES
 
 
+def _is_manually_valued(asset: Asset) -> bool:
+    """Whether the asset is worth what its owner last typed."""
+    return asset.source == "manual" and asset.valuation_method == "manual"
+
+
+def typed_value_flows(points: list[tuple[date, Decimal, bool]]) -> list[tuple[date, Decimal]]:
+    """Cash flows of a manually valued asset, from the values typed on it.
+
+    ``points`` holds ``(date, value, is_return)`` ascending, one per date. A
+    typed value does not say why it changed, so the change is money moved in
+    or out unless the owner marked it as a return.
+    """
+    return [
+        (point_date, value - previous)
+        for (_, previous, _), (point_date, value, is_return) in zip(points, points[1:])
+        if not is_return and value != previous
+    ]
+
+
 def snapshot_position_flows(
     points: list[tuple[date, float, Optional[float]]],
 ) -> list[tuple[date, float]]:
@@ -435,6 +454,56 @@ def _first_positive_dates(assets: list[Asset], trend_rows: list[dict]) -> dict[s
             if asset_id not in starts and float(row.get(asset_id, 0.0) or 0.0) > 0:
                 starts[asset_id] = point_date
     return starts
+
+
+async def _first_valuations(
+    session: AsyncSession, assets: list[Asset], end_date: date
+) -> dict[str, date]:
+    """First stored valuation of each holding that has one."""
+    rows = await session.execute(
+        select(AssetValue.asset_id, func.min(AssetValue.date))
+        .where(
+            AssetValue.asset_id.in_([asset.id for asset in assets]),
+            AssetValue.date <= end_date,
+        )
+        .group_by(AssetValue.asset_id)
+    )
+    return {str(asset_id): first for asset_id, first in rows.all()}
+
+
+def _late_arrivals(
+    assets: list[Asset],
+    first_positive_dates: dict[str, date],
+    first_valuations: dict[str, date],
+) -> dict[str, date]:
+    """Market holdings bought well before their first stored price, and its date.
+
+    Until then only their cost is known, so everything they gained since the
+    purchase would land on that one day. They join the measured portfolio on
+    it instead, at that day's value. A purchase registered a few days late
+    keeps its own price as the start, and so does a manually valued asset,
+    whose cost its owner typed as its opening value.
+    """
+    arrivals: dict[str, date] = {}
+    for asset in assets:
+        if asset.valuation_method != "market_price":
+            continue
+        aid = str(asset.id)
+        held_since, valued = first_positive_dates.get(aid), first_valuations.get(aid)
+        if held_since and valued and valued - held_since > _SHOWN_WITHIN:
+            arrivals[aid] = valued
+    return arrivals
+
+
+def _measured_rows(trend_rows: list[dict], arrivals: dict[str, date]) -> list[dict]:
+    """The trend without each late arrival before it joins."""
+    return [
+        {
+            key: 0.0 if key in arrivals and date.fromisoformat(str(row["date"])) < arrivals[key] else value
+            for key, value in row.items()
+        }
+        for row in trend_rows
+    ]
 
 
 def _initial_observation_boundary(
@@ -1107,6 +1176,7 @@ async def _cash_flows(
     *,
     use_gross_values: bool = False,
     liquidate_on_sale_day: bool = False,
+    arrivals: Optional[dict[str, date]] = None,
 ) -> CashFlows:
     """Money moved into and out of the holdings, per date.
 
@@ -1114,7 +1184,10 @@ async def _cash_flows(
     sell_date, when the performance series values it at 0. With
     ``liquidate_on_sale_day`` the proceeds leave on sell_date itself, the day
     the portfolio chart drops the holding (the "Invested" line needs that).
+    A holding in ``arrivals`` joins on its date at that day's value, which
+    already holds every trade up to it.
     """
+    arrivals = arrivals or {}
     asset_ids = [asset.id for asset in assets]
     tx_rows = list(
         (
@@ -1234,7 +1307,8 @@ async def _cash_flows(
         if asset.valuation_method == "market_price":
             held_before = positions.get(asset.id, Decimal("0"))
             positions[asset.id] = held_before + (quantity if tx.kind == "buy" else -quantity)
-            if start_date < tx.date <= end_date:
+            joined = arrivals.get(str(asset.id))
+            if start_date < tx.date <= end_date and (joined is None or tx.date > joined):
                 price = Decimal(str(tx.price))
                 written_off = 0.0
                 if price > 0:
@@ -1390,6 +1464,31 @@ async def _cash_flows(
         for point_date, native_flow in snapshot_position_flows(points):
             await add_flow(asset, point_date, Decimal(str(native_flow)))
 
+    typed_assets = [
+        asset for asset in assets if asset.id not in tx_asset_ids and _is_manually_valued(asset)
+    ]
+    typed_points: dict[uuid.UUID, dict[date, tuple[Decimal, bool]]] = {}
+    for asset_id, point_date, amount, is_return in (
+        await session.execute(
+            select(AssetValue.asset_id, AssetValue.date, AssetValue.amount, AssetValue.is_return)
+            .where(
+                AssetValue.asset_id.in_([asset.id for asset in typed_assets]),
+                AssetValue.date <= end_date,
+            )
+            .order_by(AssetValue.asset_id, AssetValue.date, AssetValue.id)
+        )
+    ).all():
+        # The last value of a day is the one the chart shows.
+        typed_points.setdefault(asset_id, {})[point_date] = (amount, is_return)
+    for asset in typed_assets:
+        points = [
+            (point_date, amount, is_return)
+            for point_date, (amount, is_return) in typed_points.get(asset.id, {}).items()
+            if asset.sell_date is None or point_date <= asset.sell_date
+        ]
+        for point_date, native_flow in typed_value_flows(points):
+            await add_flow(asset, point_date, native_flow)
+
     # A sold holding whose own trades still hold shares on sell_date (a
     # provider reporting it withdrawn with no sale trade) leaves with them at
     # its last valuation's price per share, rather than vanishing as a total
@@ -1445,7 +1544,7 @@ async def _cash_flows(
     # performance. Trend component values are already in primary currency.
     for asset in assets:
         aid = str(asset.id)
-        if asset.id in tx_asset_ids:
+        if asset.id in tx_asset_ids and aid not in arrivals:
             if held_at_sale.get(asset.id, Decimal("0")) <= 0:
                 continue
         else:
@@ -1457,6 +1556,8 @@ async def _cash_flows(
                 if start_date < point_date <= end_date:
                     record(point_date, value)
                 break
+            if asset.id in tx_asset_ids and held_at_sale.get(asset.id, Decimal("0")) <= 0:
+                continue
 
         if asset.sell_date is None:
             continue
@@ -1703,6 +1804,17 @@ async def get_portfolio_performance_multi(
         .scalars()
         .all()
     )
+    first_valuations = await _first_valuations(session, assets, last_date)
+    arrivals = _late_arrivals(assets, _first_positive_dates(assets, raw_trend), first_valuations)
+    if arrivals:
+        raw_trend = _measured_rows(raw_trend, arrivals)
+        # Before this only costs are known. A holding sold before it was ever
+        # valued does not count: no price tells how it did.
+        measured_since = _first_positive_dates(assets, raw_trend)
+        portfolio_start = max(
+            portfolio_start,
+            min(first for aid, first in measured_since.items() if aid in first_valuations),
+        )
     observation_starts = await _asset_observation_starts(session, assets, last_date)
     first_positive_dates = _first_positive_dates(assets, raw_trend)
     observation_boundary = _initial_observation_boundary(
@@ -1719,6 +1831,7 @@ async def get_portfolio_performance_multi(
         portfolio_start,
         last_date,
         use_gross_values=True,
+        arrivals=arrivals,
     )
 
     rows_by_date = {date.fromisoformat(str(row["date"])): row for row in raw_trend}

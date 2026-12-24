@@ -74,6 +74,7 @@ async def _seed_performance_asset(session: AsyncSession, user: User, workspace) 
     session.add_all(
         [
             AssetValue(
+                is_return=True,
                 asset_id=asset.id,
                 workspace_id=workspace.id,
                 amount=Decimal("100"),
@@ -81,6 +82,7 @@ async def _seed_performance_asset(session: AsyncSession, user: User, workspace) 
                 source="manual",
             ),
             AssetValue(
+                is_return=True,
                 asset_id=asset.id,
                 workspace_id=workspace.id,
                 amount=Decimal("110"),
@@ -441,6 +443,7 @@ async def test_performance_endpoint_filters_to_individual_assets(
     session.add_all(
         [
             AssetValue(
+                is_return=True,
                 asset_id=excluded.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("100"),
@@ -448,6 +451,7 @@ async def test_performance_endpoint_filters_to_individual_assets(
                 source="manual",
             ),
             AssetValue(
+                is_return=True,
                 asset_id=excluded.id,
                 workspace_id=test_workspace.id,
                 amount=Decimal("200"),

@@ -1816,7 +1816,7 @@ export const assets = {
     const { data } = await api.get(`/assets/${id}/value-trend`, { params: { months } })
     return data
   },
-  addValue: async (id: string, value: { amount: number; date: string }): Promise<AssetValue> => {
+  addValue: async (id: string, value: { amount: number; date: string; is_return?: boolean }): Promise<AssetValue> => {
     const { data } = await api.post(`/assets/${id}/values`, value)
     return data
   },

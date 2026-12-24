@@ -376,6 +376,7 @@ class PortfolioPerformanceRead(BaseModel):
 class AssetValueCreate(BaseModel):
     amount: Decimal
     date: _date
+    is_return: bool = False
 
     @field_validator("amount")
     @classmethod
@@ -394,6 +395,7 @@ class AssetValueRead(BaseModel):
     amount: float
     date: _date
     source: str
+    is_return: bool = False
 
     model_config = ConfigDict(from_attributes=True)
 

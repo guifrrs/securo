@@ -79,6 +79,7 @@ def trade(asset: Asset, kind: str, when: date, quantity: str, price: str, fee: s
 
 def close(asset: Asset, when: date, price: str, quantity: str = "10"):
     return AssetValue(
+        is_return=True,
         asset_id=asset.id,
         workspace_id=asset.workspace_id,
         amount=Decimal(price) * Decimal(quantity),
@@ -90,6 +91,7 @@ def close(asset: Asset, when: date, price: str, quantity: str = "10"):
 
 def manual_value(asset: Asset, when: date, amount: str):
     return AssetValue(
+        is_return=True,
         asset_id=asset.id,
         workspace_id=asset.workspace_id,
         amount=Decimal(amount),
@@ -416,6 +418,7 @@ async def synced(
     )
     session.add_all(
         AssetValue(
+            is_return=True,
             asset_id=asset.id,
             workspace_id=workspace.id,
             amount=Decimal(snapshot[1]),

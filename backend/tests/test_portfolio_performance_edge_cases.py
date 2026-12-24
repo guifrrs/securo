@@ -61,6 +61,7 @@ def trade(asset: Asset, kind: str, when: date, quantity: str, price: str, fee: s
 def close(asset: Asset, when: date, price: str, quantity: str = "10"):
     """A stored daily close; the amount is rebuilt from the ledger anyway."""
     return AssetValue(
+        is_return=True,
         asset_id=asset.id,
         workspace_id=asset.workspace_id,
         amount=Decimal(price) * Decimal(quantity),
@@ -399,6 +400,7 @@ async def sold_manual_asset(
     session.add_all(
         [
             AssetValue(
+                is_return=True,
                 asset_id=asset.id,
                 workspace_id=workspace.id,
                 amount=Decimal(amount),
@@ -455,6 +457,7 @@ async def test_provider_redemption_without_trades_pays_out_the_last_balance(
             close(held, day(10), "100"),
             *(
                 AssetValue(
+                    is_return=True,
                     asset_id=cdb.id,
                     workspace_id=test_workspace.id,
                     amount=Decimal(amount),
@@ -486,6 +489,7 @@ async def synced_cdb(session: AsyncSession, user: User, workspace, *snapshots) -
     await session.flush()
     session.add_all(
         AssetValue(
+            is_return=True,
             asset_id=cdb.id,
             workspace_id=workspace.id,
             amount=Decimal(balance),

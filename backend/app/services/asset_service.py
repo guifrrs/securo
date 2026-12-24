@@ -1340,6 +1340,7 @@ async def add_asset_value(
         amount=data.amount,
         date=data.date,
         source="manual",
+        is_return=data.is_return,
     )
     session.add(value)
     await session.commit()

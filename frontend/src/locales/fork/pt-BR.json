@@ -18,7 +18,10 @@
     "paid": "Conta paga"
   },
   "assets": {
-    "chartSelectHint": "Clique em um item da legenda para vê-lo isoladamente. Clique novamente para mostrar todos."
+    "chartSelectHint": "Clique em um item da legenda para vê-lo isoladamente. Clique novamente para mostrar todos.",
+    "valueIsReturn": "A diferença é rendimento ou perda",
+    "valueIsReturnHint": "Deixe desmarcado quando você aportou ou resgatou dinheiro.",
+    "valueReturnBadge": "Rendimento"
   },
   "spendingPlan": {
     "title": "Plano diário",

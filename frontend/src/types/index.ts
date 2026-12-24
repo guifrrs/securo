@@ -2164,6 +2164,7 @@ export interface AssetValue {
   amount: number
   date: string
   source: string
+  is_return?: boolean
 }
 
 export interface Goal {
