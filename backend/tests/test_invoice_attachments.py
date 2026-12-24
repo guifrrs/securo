@@ -230,6 +230,12 @@ async def test_files_are_scoped_to_their_workspace(
 
 
 @pytest.mark.asyncio
+async def test_an_unknown_invoice_is_not_found(client: AsyncClient, biz_headers):
+    resp = await upload(client, biz_headers, uuid.uuid4())
+    assert resp.status_code == 404
+
+
+@pytest.mark.asyncio
 async def test_deleting_a_file_removes_it(client: AsyncClient, biz_headers):
     invoice = await make_invoice(client, biz_headers)
     attachment = (await upload(client, biz_headers, invoice["id"])).json()
