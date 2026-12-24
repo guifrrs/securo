@@ -2580,6 +2580,19 @@
     "performanceExcludesDividends": "Die Renditen enthalten keine Dividenden: Erfasst werden nur Käufe, Verkäufe und Splits."
   },
   "reports": {
+    "cashScenario": {
+      "title": "Zahlungszeitpunkte vergleichen",
+      "from": "Ursprüngliches Zahlungsdatum",
+      "to": "Neues Zahlungsdatum",
+      "amount": "Betrag ({{currency}}): positiv für Einnahmen, negativ für Ausgaben",
+      "compare": "Vergleichen",
+      "scenario": "Szenario",
+      "shortfall": "Erste Unterdeckung",
+      "noShortfall": "Keine Unterdeckung",
+      "datesError": "Wähle zwei zukünftige Daten innerhalb der Prognose.",
+      "amountError": "Der Betrag übersteigt die erwarteten Einnahmen oder Ausgaben am ursprünglichen Datum.",
+      "error": "Die Zahlungszeitpunkte konnten nicht verglichen werden."
+    },
     "section": "Analysen",
     "netWorth": "Nettovermögen",
     "trend": "Im Zeitverlauf",
@@ -4345,6 +4358,25 @@
   "offline": {
     "title": "Server nicht erreichbar",
     "description": "Du bist offline oder Securo startet gerade neu. Deine Daten sind sicher und nichts wurde geändert. Wir verbinden uns automatisch wieder, sobald der Server antwortet."
+  },
+  "goalChart": {
+    "region": "Fortschritt für {{name}}",
+    "title": "Verlauf und Prognose",
+    "historyFailed": "Der Verlauf konnte nicht geladen werden. Die Prognose verwendet den aktuellen Betrag des Ziels.",
+    "retry": "Erneut versuchen",
+    "loading": "Verlauf wird geladen…",
+    "hidden": "Diagramm im Privatsphärenmodus ausgeblendet",
+    "chartLabel": "Verlauf und Prognose für {{name}} in {{currency}}",
+    "target": "Ziel",
+    "today": "Heute",
+    "deadline": "Zieldatum",
+    "actual": "Historischer Betrag",
+    "projected": "Prognose",
+    "current": "Aktueller Betrag",
+    "notes": {
+      "missing": "Für diesen Zeitraum wurden keine verwendbaren historischen Daten zurückgegeben.",
+      "currency": "Der Verlauf ist in der Währung dieses Ziels nicht verfügbar. Die Prognose verwendet den aktuellen Betrag des Ziels; es wird kein Wechselkurs angenommen."
+    }
   },
   "documentAi": {
     "reading": "Dokument wird gelesen…",

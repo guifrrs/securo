@@ -119,6 +119,7 @@ import type {
   BalanceHistory,
   PaginatedTransactions,
   ReportResponse,
+  CashFlowTimingChange,
   PluginReportResponse,
   CategoryStatementResponse,
   Group,
@@ -2137,6 +2138,19 @@ export const reports = {
     const { data } = await api.get('/reports/cash-flow', {
       params: { months, interval, baseline, ...(extra.params ?? {}) },
       ...(extra.paramsSerializer ? { paramsSerializer: extra.paramsSerializer } : {}),
+    })
+    return data
+  },
+  // The cash flow report with one projected payment moved. A POST so the
+  // amount and dates travel in the body, not in a logged query string.
+  // workspaceId pins the request to the workspace the form was filled in.
+  cashFlowScenario: async (
+    body: { months: number; interval: string; baseline: boolean; account_ids?: string[] } & CashFlowTimingChange,
+    workspaceId?: string | null,
+  ): Promise<ReportResponse> => {
+    const { data } = await api.post('/reports/cash-flow/scenario', body, {
+      ...readOnly,
+      ...workspaceHeader(workspaceId),
     })
     return data
   },

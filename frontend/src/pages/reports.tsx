@@ -36,6 +36,7 @@ import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover
 import { DateRangePicker } from '@/components/ui/date-range-picker'
 import { Hint } from '@/components/ui/tooltip'
 import { PageHeader } from '@/components/page-header'
+import { CashFlowScenario } from '@/components/reports/CashFlowScenario'
 import { CashflowSankey } from '@/components/reports/CashflowSankey'
 import { IncomeExpenseStatement, StatementControls } from '@/components/reports/IncomeExpenseStatement'
 import { loadStatementSettings, saveStatementSettings, type StatementSettings } from '@/lib/category-statement'
@@ -274,6 +275,8 @@ export default function ReportsPage() {
   // financial years.
   const workspaceCtx = useContext(WorkspaceContext)
   const fyStartMonth = (workspaceCtx?.current?.tax_jurisdiction ?? '').toUpperCase() === 'IN' ? 4 : 1
+  // The workspace the reports load from, also while the list is still loading.
+  const workspaceId = workspaceCtx?.requestWorkspaceId ?? workspaceCtx?.current?.id
   const { t, i18n } = useTranslation()
   const isRtl = i18n.dir(i18n.language) === 'rtl'
   const { mask, privacyMode, MASK } = usePrivacyMode()
@@ -1273,6 +1276,18 @@ export default function ReportsPage() {
               )}
             </div>
           </div>
+
+          {isCashFlow && meta?.type === 'cash_flow' && !privacyMode && (
+            <CashFlowScenario
+              key={JSON.stringify([workspaceId, months, interval, cashFlowBaseline, acctIds])}
+              workspaceId={workspaceId}
+              months={months}
+              interval={interval}
+              baseline={cashFlowBaseline}
+              accountIds={acctIds}
+              currency={userCurrency}
+            />
+          )}
 
           {/* Flow (Sankey) */}
           {isMoneyMap && (

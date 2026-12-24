@@ -2587,6 +2587,19 @@
     "performanceExcludesDividends": "Os retornos não incluem dividendos: só são registadas compras, vendas e desdobramentos."
   },
   "reports": {
+    "cashScenario": {
+      "title": "Comparar datas de pagamento",
+      "from": "Data de pagamento original",
+      "to": "Nova data de pagamento",
+      "amount": "Montante ({{currency}}): positivo para receitas, negativo para despesas",
+      "compare": "Comparar",
+      "scenario": "Cenário",
+      "shortfall": "Primeiro défice",
+      "noShortfall": "Sem défice",
+      "datesError": "Escolha duas datas futuras dentro da previsão.",
+      "amountError": "O montante excede as receitas ou despesas previstas na data original.",
+      "error": "Não foi possível comparar as datas de pagamento."
+    },
     "section": "Análises",
     "netWorth": "Património Líquido",
     "trend": "Ao Longo do Tempo",
@@ -4358,6 +4371,25 @@
   "offline": {
     "title": "Não foi possível contactar o servidor",
     "description": "Está sem ligação ou o Securo está a reiniciar. Os seus dados estão seguros e nada foi alterado. Vamos reconectar automaticamente assim que o servidor responder."
+  },
+  "goalChart": {
+    "region": "Progresso de {{name}}",
+    "title": "Histórico e projeção",
+    "historyFailed": "Não foi possível carregar o histórico. A projeção utiliza o valor atual do objetivo.",
+    "retry": "Tentar novamente",
+    "loading": "A carregar o histórico…",
+    "hidden": "Gráfico oculto no modo de privacidade",
+    "chartLabel": "Histórico e projeção de {{name}} em {{currency}}",
+    "target": "Objetivo",
+    "today": "Hoje",
+    "deadline": "Prazo",
+    "actual": "Valor histórico",
+    "projected": "Projeção",
+    "current": "Valor atual",
+    "notes": {
+      "missing": "Não foram devolvidos dados históricos utilizáveis para este período.",
+      "currency": "O histórico não está disponível na moeda deste objetivo. A projeção utiliza o valor atual do objetivo; não é pressuposta qualquer taxa de câmbio."
+    }
   },
   "documentAi": {
     "reading": "A ler o documento…",
