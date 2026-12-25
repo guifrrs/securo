@@ -38,6 +38,7 @@ uv run ruff check . && uv run ty check .
 ./scripts/lock.sh                         # after changing dependencies; commit uv.lock
 
 cd ../frontend && npm run lint && npm run build && npm test
+npm run test:changed                      # while working: only the tests that import what changed since origin/main (all of them after a package.json or Vitest config edit)
 ```
 
 Run lint, type check and the tests you touched before calling work done; CI runs the rest.
